@@ -26,7 +26,11 @@ SAM2 is imported from the installed `sam2` package. SegFormer-B2 is constructed 
 
 [Model_Configuration.csv](../configs/Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Training draws a random seed by default.
 
+SAM adapters use full-image fixed-box prompts. YOLO11 uses native instance confidence 0.25 and NMS IoU 0.70; YOLO26 uses semantic foreground probabilities.
+
 ## Models
+
+See the [README](../README.md#training-and-evaluation) for training and evaluation commands.
 
 | Evaluation key | Family | Training source |
 | --- | --- | --- |
@@ -66,16 +70,3 @@ SAM2 is imported from the installed `sam2` package. SegFormer-B2 is constructed 
 | `ukan` | Other | [experiments/april/train_general.py](../experiments/april/train_general.py) |
 | `xlstm_unet_bot` | Other | [experiments/april/train_general.py](../experiments/april/train_general.py) |
 | `s2denet` | Other | [experiments/s2denet/train.py](../experiments/s2denet/train.py) |
-
-## Train and evaluate U-Net
-
-After completing the [installation and data setup](../README.md#training-and-evaluation), run:
-
-```bash
-python tools/train.py monai_unet
-python tools/evaluate.py monai_unet
-```
-
-The evaluation command uses published weights. The model registry stores native input preprocessing and inference precision.
-
-SAM adapters use full-image fixed-box prompts. YOLO11 uses native instance confidence 0.25 and NMS IoU 0.70; YOLO26 uses semantic foreground probabilities.
