@@ -15,7 +15,7 @@ Choose the matching CUDA PyTorch build before installing these dependencies.
 
 ## Data and training
 
-Run from the repository root. Use 512 脳 512 grayscale PNGs and binary masks
+Run from the repository root. Use 512 × 512 grayscale PNGs and binary masks
 encoded as 0/1, with matching filenames under `train/images`, `train/masks`,
 `val/images`, and `val/masks`. Geometry metadata is generated from the
 training and validation masks.
@@ -27,17 +27,16 @@ python tools/train.py proposed_resnet34_fpn
 ```
 
 Each folder includes a `prepare.py` for geometry metadata. Training uses
-AdamW, learning rate and weight decay 1e-4, a run-specific random seed (42 in the archived configurations), 10 warmup epochs, and up to
-600 epochs. Validation runs every epoch with batch 4. VM-UNet and S2DENet use
-patience 10; ResNet34-FPN uses patience 15. Model-specific geometry loss schedules
+AdamW with a learning rate and weight decay of 1e-4, 10 warmup epochs, and up to
+600 epochs. All three trainers validate every epoch with a batch size of 4 and
+stop after 10 epochs without improvement in validation mean Dice. Model-specific geometry loss schedules
 and residual coefficients are preserved in the respective code/configuration.
 The `vm_unet_v2` model identifier is retained for compatibility with the
 upstream architecture registry and existing checkpoint configurations.
 
-The checkpoint contains model, optimizer, scheduler, history and RNG states.
-
 ## Loading for inference
 
+Supply a grayscale float tensor of shape B × 1 × 512 × 512 with pixel values divided by 255. The adapter applies model-specific normalization.
 Run Python with the selected model folder on `sys.path` (or from that folder):
 
 ```python
@@ -51,8 +50,6 @@ model.load_state_dict(checkpoint["model"], strict=True)
 model.alpha = config["C"]
 model.eval()
 with torch.inference_mode():
-    # image: B x 1 x 512 x 512, grayscale float scaled by 1/255.
-    # Model-specific normalization is performed inside the adapter.
     prediction = model(image)["logits"].float().sigmoid() > 0.5
 ```
 

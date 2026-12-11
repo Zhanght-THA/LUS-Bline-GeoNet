@@ -326,7 +326,7 @@ def train(args):
                   seed=seed, initialization='random scratch; no probe/model checkpoint warm-start',
                   A=.5, B=.25, C=1., lambda_cons=0., batch=args.batch_size, batch_size=args.batch_size,
                   gradient_accumulation=1, validation_batch=4, lr=1e-4, weight_decay=1e-4,
-                  warmup=10, max_epochs=600, patience=15, precision='BF16 forward; FP32 geometry/loss',
+                  warmup=10, max_epochs=600, patience=10, precision='BF16 forward; FP32 geometry/loss',
                   threshold='>0.5', selection='maximum validation image-mean Dice', queries=16,
                   parameters=sum(p.numel() for p in model.parameters()),
                   trainable_parameters=sum(p.numel() for p in model.parameters() if p.requires_grad),
@@ -345,7 +345,7 @@ def train(args):
                 persistent_workers=False, collate_fn=collate, drop_last=False)
                for split, dataset in datasets.items()}
     for epoch in range(start, 601):
-        if epoch - 1 - best_epoch >= 15:
+        if epoch - 1 - best_epoch >= config["patience"]:
             break
         model.train()
         torch.cuda.reset_peak_memory_stats()
@@ -413,7 +413,7 @@ def train(args):
         temp.write_text(''.join(json.dumps(item, allow_nan=False)+'\n' for item in history))
         temp.replace(output / 'history.jsonl')
         status(output, status='EPOCH_COMPLETE', model=args.model, **row)
-        if epoch - best_epoch >= 15:
+        if epoch - best_epoch >= config["patience"]:
             break
     if not (output / 'best.pth').exists():
         raise RuntimeError('Training ended without the historical best checkpoint; last is not a substitute')
@@ -423,7 +423,7 @@ def train(args):
     del best_saved
     ready = dict(status='TRAINED_TEST_PENDING', model=args.model, best_epoch=best_epoch,
                  best_val_dice=best, final_epoch=history[-1]['epoch'], test_executed=False,
-                 stopped_by_patience=history[-1]['epoch']-best_epoch >= 15)
+                 stopped_by_patience=history[-1]['epoch']-best_epoch >= config["patience"])
     atomic_json(output / 'training_ready.json', ready)
     status(output, **ready)
 
