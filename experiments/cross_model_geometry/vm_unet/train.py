@@ -19,6 +19,8 @@ import torch
 from torch.utils.data import DataLoader
 
 HERE = Path(__file__).resolve().parent
+COEFFICIENTS = json.loads((HERE / "training_config.json").read_text(encoding="utf-8"))
+A, B, C = (COEFFICIENTS[key] for key in ("A", "B", "C"))
 
 
 def atomic_json(path, value):
@@ -135,7 +137,7 @@ def package_versions():
 def make_model_optimizer(model_name):
     from models import build_model
     model = build_model(model_name).cuda()
-    model.alpha = 1.5
+    model.alpha = C
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.LambdaLR(
         optimizer, lambda epoch: min(1., (epoch + 1) / 10) *
@@ -151,9 +153,9 @@ def forward_loss(model, batch):
     assert result['logits'].shape == y.shape
     assert result['params'].shape == (x.shape[0], 16, 6)
     with torch.autocast('cuda', enabled=False):
-        loss, parts = losses(result, y, *batch[2:5], .5, .5)
-        geometry_weight = getattr(model, 'geometry_aux_weight', .5)
-        loss = loss + (geometry_weight - .5) * (.3 * parts['shape'] + .2 * parts['params'] + .1 * parts['object'])
+        loss, parts = losses(result, y, *batch[2:5], A, B)
+        geometry_weight = getattr(model, 'geometry_aux_weight', B)
+        loss = loss + (geometry_weight - B) * (.3 * parts['shape'] + .2 * parts['params'] + .1 * parts['object'])
         loss = loss + geometry_weight * .3 * parts['params']
         parts['geometry_aux_weight'] = geometry_weight
     if float(loss.detach()) > 1000:
@@ -332,9 +334,9 @@ def train(args):
                   metadata=str(Path(args.metadata).resolve()), metadata_sha256=sha256(args.metadata),
                   data_fingerprint=fingerprint, source_sha256=source_hashes(), packages=package_versions(),
                   seed=seed, initialization='random scratch; no probe/model checkpoint warm-start',
-                  experiment=f'geom_C150_param050_seed{seed}',
-                  geometry_aux_schedule='0.5 * min(1, epoch/10); pixel auxiliary stays 0.25',
-                  geometry_parameter_coefficient=0.5, A=.5, B=.5, C=1.5, lambda_cons=0., batch=args.batch_size, batch_size=args.batch_size,
+                  experiment=f'vm_unet_geometry_seed{seed}',
+                  geometry_aux_schedule=COEFFICIENTS['geometry_aux_schedule'],
+                  geometry_parameter_coefficient=0.5, A=A, B=B, C=C, lambda_cons=0., batch=args.batch_size, batch_size=args.batch_size,
                   gradient_accumulation=1, validation_batch=4, lr=1e-4, weight_decay=1e-4,
                   warmup=10, max_epochs=600, patience=10, precision='BF16 forward; FP32 geometry/loss',
                   threshold='>0.5', selection='maximum validation image-mean Dice', queries=16,
@@ -358,7 +360,7 @@ def train(args):
         if epoch - 1 - best_epoch >= 10:
             break
         model.train()
-        model.geometry_aux_weight = .5 * min(1., epoch / 10.)
+        model.geometry_aux_weight = B * min(1., epoch / 10.)
         torch.cuda.reset_peak_memory_stats()
         began = time.time()
         total, count = 0., 0

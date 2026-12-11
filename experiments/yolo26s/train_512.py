@@ -31,6 +31,7 @@ IMAGE_SIZE = 512
 MASK_LABEL_VALUES = (1,)
 EPOCHS = 600
 BATCH_SIZE = 4
+TARGET_EFFECTIVE_BATCH_SIZE = 64
 PRED_BATCH_SIZE = 4
 NUM_WORKERS = 4
 MAX_SAMPLES_PER_SPLIT = None
@@ -264,7 +265,7 @@ def main() -> None:
         "model": "yolo26s_sem", "size": IMAGE_SIZE, "data_root": str(DATA_ROOT),
         "selection_metric": "native_512_val_mean_dice", "balance_train_images": False,
         "epochs": EPOCHS, "batch_size": BATCH_SIZE,
-        "effective_batch_size": BATCH_SIZE,
+        "effective_batch_size": TARGET_EFFECTIVE_BATCH_SIZE,
         "optimizer": "AdamW", "learning_rate": LEARNING_RATE,
         "weight_decay": WEIGHT_DECAY, "warmup_epochs": WARMUP_EPOCHS,
         "patience": PATIENCE, "seed": SEED,
@@ -277,7 +278,7 @@ def main() -> None:
     model = YOLO(str(weights))
     model.train(
         task="semantic", data=str(yaml_path), epochs=EPOCHS, imgsz=IMAGE_SIZE,
-        batch=BATCH_SIZE, device=0 if torch.cuda.is_available() else "cpu",
+        batch=BATCH_SIZE, nbs=TARGET_EFFECTIVE_BATCH_SIZE, device=0 if torch.cuda.is_available() else "cpu",
         workers=NUM_WORKERS, project=str(run_dir), name="ultralytics_train", exist_ok=True,
         pretrained=True, trainer=Native512MeanDiceTrainer,
         optimizer="AdamW", lr0=LEARNING_RATE, weight_decay=WEIGHT_DECAY,
