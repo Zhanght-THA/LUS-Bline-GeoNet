@@ -4,7 +4,7 @@ import numpy as np
 from bgeonet.rolling import channel_shift
 from bgeonet.raster import RibbonRaster
 from bgeonet.geometry import ribbon
-from metrics.canonical import case, FIELDS
+from evaluation.metrics.canonical import case, FIELDS
 
 
 class CoreTests(unittest.TestCase):

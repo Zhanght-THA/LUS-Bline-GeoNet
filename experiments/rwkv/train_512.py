@@ -76,14 +76,6 @@ MODEL_SPECS: dict[str, dict[str, Any]] = {
 }
 
 PRESETS: dict[str, dict[str, Any]] = {
-    "smoke": {
-        "epochs": 1,
-        "warmup_epochs": 0,
-        "patience": 1,
-        "max_train_samples": 8,
-        "max_val_samples": 4,
-        "max_test_samples": 4,
-    },
     "formal": {
         "epochs": 600,
         "warmup_epochs": 10,

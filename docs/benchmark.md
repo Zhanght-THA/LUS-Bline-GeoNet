@@ -1,6 +1,6 @@
 # Benchmark guide
 
-The registry in `benchmarks/models.json` defines the 36 evaluation models, native preprocessing, precision and instance thresholds. Family training implementations are under `experiments/`; they retain model-specific optimizer, augmentation, batch and checkpoint handling.
+The registry in `configs/models.json` defines the 36 evaluation models, native preprocessing, precision and instance thresholds. Family training implementations are under `experiments/`; they retain model-specific optimizer, augmentation, batch and checkpoint handling.
 
 ## Dependencies
 
@@ -68,26 +68,16 @@ For the final YOLO11l-seg run, set micro-batch 2, nbs 8 and patience 10 when inv
 | `xlstm_unet_bot` | Other | [experiments/april/train_general.py](../experiments/april/train_general.py) |
 | `s2denet` | Other | [experiments/s2denet/train.py](../experiments/s2denet/train.py) |
 
-## Training example
+## Train and evaluate U-Net
+
+After completing the [installation and data setup](../README.md#training-and-evaluation), run:
 
 ```bash
-python -m experiments.monai.train_512 --april-root third_party/april_medseg \
-  --data-root data/Size_512 --output-dir outputs/monai \
-  --models monai_unet --run-mode formal
+python tools/train.py monai_unet
+python tools/evaluate.py monai_unet
 ```
 
-Run a family module with `--help` for its arguments. The APRIL `train_general.py` and `train_additional_512.py` runners expose their experiment settings at the top of the source; configure the dataset, selected models and output directory before running them. Use explicit data paths and validation-selected checkpoints for each evaluation.
-
-## Common evaluation
-
-```bash
-python -m benchmarks.evaluate --model monai_unet \
-  --checkpoint outputs/monai/monai_unet/best_model.pth \
-  --images data/Size_512/test/images --masks data/Size_512/test/masks \
-  --output outputs/unet_test --postprocess centerline100
-```
-
-For the Manual_test image track, run the same command with its image directory and the corresponding masks, using a separate output directory. Model-specific normalization and native input size come from the registry.
+The evaluation command uses published weights. The model registry stores native input preprocessing and inference precision.
 
 SAM adapters use full-image fixed-box prompts. YOLO11 uses native instance confidence 0.25 and NMS IoU 0.70; YOLO26 uses semantic foreground probabilities. USFM retains its three-class output and evaluates foreground channel 1. The benchmark's historical RWKV-UNet and USFM checkpoints retain their original training protocols.
 

@@ -30,9 +30,6 @@ MODEL_DEFAULTS: dict[str, dict[str, Any]] = {
         "batch_size": 16,
         "grad_accum": 4,
         "train_scope": "decoder",
-        "smoke_train": 4,
-        "smoke_val": 2,
-        "smoke_test": 2,
         "native_input": 1024,
     },
     "medsam": {
@@ -40,9 +37,6 @@ MODEL_DEFAULTS: dict[str, dict[str, Any]] = {
         "batch_size": 4,
         "grad_accum": 2,
         "train_scope": "decoder",
-        "smoke_train": 4,
-        "smoke_val": 2,
-        "smoke_test": 2,
         "native_input": 1024,
     },
     "samus": {
@@ -50,9 +44,6 @@ MODEL_DEFAULTS: dict[str, dict[str, Any]] = {
         "batch_size": 16,
         "grad_accum": 1,
         "train_scope": "native",
-        "smoke_train": 8,
-        "smoke_val": 2,
-        "smoke_test": 2,
         "native_input": 256,
     },
 }
@@ -69,7 +60,7 @@ def parse_args() -> argparse.Namespace:
         description="Final Size_224 SAM-family benchmark adapter.",
     )
     parser.add_argument("--model", required=True, choices=tuple(MODEL_DEFAULTS))
-    parser.add_argument("--run-mode", choices=("smoke", "formal"), default="formal")
+    parser.add_argument("--run-mode", choices=("formal",), default="formal")
     parser.add_argument(
         "--data-root",
         type=Path,
@@ -317,18 +308,10 @@ def main() -> None:
     grad_accum = args.grad_accum or int(defaults["grad_accum"])
     train_scope = args.train_scope or str(defaults["train_scope"])
 
-    if args.run_mode == "smoke":
-        epochs = args.epochs if args.epochs is not None else 1
-        warmup = args.warmup_epochs if args.warmup_epochs is not None else 0
-        patience = args.patience if args.patience is not None else 1
-        max_train = int(defaults["smoke_train"])
-        max_val = int(defaults["smoke_val"])
-        max_test = int(defaults["smoke_test"])
-    else:
-        epochs = args.epochs if args.epochs is not None else 600
-        warmup = args.warmup_epochs if args.warmup_epochs is not None else 10
-        patience = args.patience if args.patience is not None else 15
-        max_train = max_val = max_test = 0
+    epochs = args.epochs if args.epochs is not None else 600
+    warmup = args.warmup_epochs if args.warmup_epochs is not None else 10
+    patience = args.patience if args.patience is not None else 15
+    max_train = max_val = max_test = 0
 
     protocol = {
         "model": args.model,

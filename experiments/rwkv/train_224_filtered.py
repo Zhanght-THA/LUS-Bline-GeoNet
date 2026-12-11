@@ -30,12 +30,6 @@ IMPORTANT:
   libraries register the same PyTorch namespace. The companion shell launcher
   does this automatically.
 
-Examples:
-  python experiments/rwkv/train_224_filtered.py \
-      --model rwkv_unet --run-mode smoke --gpu 0
-
-  python experiments/rwkv/train_224_filtered.py \
-      --model u_rwkv --run-mode formal --gpu 0
 """
 
 from __future__ import annotations
@@ -97,14 +91,6 @@ MODEL_SPECS: Dict[str, Dict[str, Any]] = {
 }
 
 PRESETS: Dict[str, Dict[str, Optional[int]]] = {
-    "smoke": {
-        "epochs": 1,
-        "warmup_epochs": 0,
-        "patience": 1,
-        "max_train_samples": 8,
-        "max_val_samples": 4,
-        "max_test_samples": 4,
-    },
     "formal": {
         "epochs": 600,
         "warmup_epochs": 10,

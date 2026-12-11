@@ -73,7 +73,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
-    parser.add_argument("--run-mode", choices=("smoke", "formal"), default="formal")
+    parser.add_argument("--run-mode", choices=("formal",), default="formal")
     parser.add_argument(
         "--data-root",
         type=Path,
@@ -139,28 +139,16 @@ def parse_args() -> argparse.Namespace:
 
 
 def apply_run_mode_defaults(args: argparse.Namespace) -> None:
-    if args.run_mode == "smoke":
-        defaults = {
-            "epochs": 1,
-            "patience": 2,
-            "warmup_epochs": 0,
-            "grad_accum": 1,
-            "num_workers": 0,
-            "max_train_samples": 4,
-            "max_val_samples": 2,
-            "max_test_samples": 2,
-        }
-    else:
-        defaults = {
-            "epochs": 600,
-            "patience": 15,
-            "warmup_epochs": 10,
-            "grad_accum": 4,
-            "num_workers": 4,
-            "max_train_samples": 0,
-            "max_val_samples": 0,
-            "max_test_samples": 0,
-        }
+    defaults = {
+        "epochs": 600,
+        "patience": 15,
+        "warmup_epochs": 10,
+        "grad_accum": 4,
+        "num_workers": 4,
+        "max_train_samples": 0,
+        "max_val_samples": 0,
+        "max_test_samples": 0,
+    }
     for name, value in defaults.items():
         if getattr(args, name) is None:
             setattr(args, name, value)

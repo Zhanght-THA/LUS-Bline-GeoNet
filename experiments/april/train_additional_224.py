@@ -73,7 +73,7 @@ from lusbench.preprocessing import (
 # =============================================================================
 # USER SETTINGS: edit here, no command-line arguments are required
 # =============================================================================
-from benchmarks.paths import EXTERNAL
+from lusbench.paths import EXTERNAL
 PROJECT_ROOT = EXTERNAL / "april_medseg"
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -96,7 +96,7 @@ OUTPUT_ROOT = OUTPUT_BASE / f"size{IMAGE_SIZE}"
 # AutoDL 两张 A800 通常可见为 cuda:0 和 cuda:1。
 # 设置 GPU_IDS=[0] 则单卡顺序跑；设置 [0, 1] 则一个脚本内双卡并行调度任务。
 GPU_IDS = [0]
-RUN_MODE = "formal"  # 先 smoke；成功后改为 formal。
+RUN_MODE = "formal"
 
 # 低环境复杂度优先选择：CNN / Transformer / KAN / xLSTM。
 # 不放 U-RWKV/RWKV-UNet/SAM 系列，因为它们需要额外 CUDA kernel、prompt、预训练权重或特殊输入流程。
@@ -173,15 +173,6 @@ FAIL_FAST = False
 # Formal mode keeps a fixed compute budget per epoch for fairness and time control.
 # Set samples_per_epoch=None if you want a true full pass over every training image per epoch.
 RUN_PRESETS = {
-    "smoke": {
-        "epochs": 2,
-        "samples_per_epoch": 128,
-        "patience": 5,
-        "val_interval": 1,
-        "max_val_samples": 64,
-        "max_test_samples": 64,
-        "warmup_epochs": 0,
-    },
     "formal": {
         "epochs": 600,
         "samples_per_epoch": None,

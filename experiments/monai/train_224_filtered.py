@@ -124,14 +124,6 @@ EARLY_STOPPING_MIN_DELTA = 1e-4
 MAX_NONFINITE_BATCHES_PER_EPOCH = 2
 
 PRESETS: Dict[str, Dict[str, Optional[int]]] = {
-    "smoke": {
-        "epochs": 2,
-        "warmup_epochs": 0,
-        "patience": 5,
-        "max_train_samples": 128,
-        "max_val_samples": 64,
-        "max_test_samples": 64,
-    },
     "formal": {
         "epochs": 600,
         "warmup_epochs": 10,
@@ -550,7 +542,6 @@ class Consolidation224Dataset(Dataset):
 
         names = sorted(image_map)
         if max_samples is not None:
-            # Deterministic smoke subset, not random sampling.
             names = names[: int(max_samples)]
 
         self.samples: List[Tuple[Path, Path, str]] = [

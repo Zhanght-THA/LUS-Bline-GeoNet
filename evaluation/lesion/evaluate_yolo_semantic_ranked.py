@@ -37,7 +37,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--device", default="0")
     parser.add_argument("--foreground-class", type=int, default=1)
-    parser.add_argument("--smoke-only", action="store_true")
     return parser.parse_args()
 
 
@@ -122,16 +121,6 @@ def main() -> int:
         source=warmup, imgsz=args.size, batch=1,
         device=args.device, verbose=False, stream=False,
     )
-    if args.smoke_only:
-        probability = result_foreground_probability(
-            warm_results[0], (args.size, args.size)
-        )
-        print(
-            f"YOLO_PROBABILITY_SMOKE_OK model={args.model} size={args.size} "
-            f"shape={probability.shape} "
-            f"range=[{float(probability.min()):.6g},{float(probability.max()):.6g}]"
-        )
-        return 0
 
     lesion_run = LesionRun(
         args.model, args.size, output_dir, split=args.split,

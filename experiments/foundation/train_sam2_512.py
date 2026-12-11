@@ -129,8 +129,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-augment", action="store_true")
     parser.add_argument("--seed", type=int, default=secrets.randbits(31))
     parser.add_argument("--deterministic", action="store_true")
-
-    # These limits are for the initial local smoke test only. Zero means all.
     parser.add_argument("--max-train-samples", type=int, default=0)
     parser.add_argument("--max-val-samples", type=int, default=0)
     parser.add_argument("--max-test-samples", type=int, default=0)

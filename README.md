@@ -22,18 +22,21 @@ The [weight collection](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/
 
 ## Training and evaluation
 
-Install the dependencies for your model using the [benchmark guide](docs/benchmark.md). Place paired images and binary masks with matching filenames under `data/Size_512/{train,val,test}/{images,masks}`. To train B-GeoNet:
+Run from the repository root using Python 3.11 and CUDA. Place the dataset under `data/Size_512/{train,val,test}/{images,masks}` with matching PNG filenames. Train B-GeoNet or evaluate its published weights:
 
 ```bash
-python -m bgeonet.prepare data/Size_512 outputs/geometry.json
-python -m bgeonet.train --root data/Size_512 --metadata outputs/geometry.json --output outputs/bgeonet
+python -m pip install -r requirements.txt
+python tools/train.py bgeonet
+python tools/evaluate.py bgeonet
 ```
 
-For a baseline, use its family training entry point. For example, to train and evaluate U-Net:
+For U-Net:
 
 ```bash
-python -m experiments.monai.train_512 --april-root third_party/april_medseg --data-root data/Size_512 --output-dir outputs/monai --models monai_unet --run-mode formal
-python -m benchmarks.evaluate --model monai_unet --checkpoint weights/CNN/monai_unet.pth --images data/Size_512/test/images --masks data/Size_512/test/masks --output outputs/unet_test
+python -m pip install -r requirements-benchmark.txt
+git clone https://github.com/juntaoJianggavin/APRIL-MedSeg.git third_party/april_medseg
+python tools/train.py monai_unet
+python tools/evaluate.py monai_unet
 ```
 
-Set `--checkpoint` to the downloaded or validation-selected weights. For B-GeoNet, use `--model bgeonet`. New training runs draw a random seed by default. The configuration table lists archived seeds where available. [Architecture](docs/architecture.md) · [Evaluation protocol](docs/protocol.md) · [Geometry variants](experiments/cross_model_geometry/README.md)
+Evaluation downloads the selected published weights on first use and writes per-image and aggregate results under `outputs/`. Training draws a random seed by default. [Model-specific training sources](docs/benchmark.md) · [Architecture](docs/architecture.md) · [Metrics and timing](docs/protocol.md) · [Geometry variants](experiments/cross_model_geometry/README.md)

@@ -6,7 +6,7 @@ import torch
 import torch.nn.functional as F
 import numpy as np
 from PIL import Image
-from .paths import ROOT, EXTERNAL
+from lusbench.paths import ROOT, EXTERNAL
 R=E=ER=ROOT
 APRIL=EXTERNAL/'april_medseg'
 sys.path[:0]=[str(ROOT),str(APRIL)]
@@ -70,10 +70,10 @@ class Adapter:
             self.kind='probability'
         elif n=='usfm':
             sys.path.insert(0,str(EXTERNAL/'USFM'))
-            native=importlib.import_module('benchmarks.usfm_native')
+            native=importlib.import_module('evaluation.usfm_native')
             m=native.USFMModel(num_classes=3);self.size=224
         elif n in ['sam2','medsam','samus','sam3']:
-            native=importlib.import_module('benchmarks.'+n+'_native');self.kind='sigmoid'
+            native=importlib.import_module('evaluation.'+n+'_native');self.kind='sigmoid'
             if n=='samus':
                 raw=native.import_samus_registry(EXTERNAL/'SAMUS')[0]['vit_b'](args=SimpleNamespace(encoder_input_size=256),checkpoint=None)
                 m=native.SAMUSFixedFullBox(raw,256);self.size=256;self.channels=1

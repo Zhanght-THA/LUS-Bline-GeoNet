@@ -56,14 +56,14 @@ from lusbench.preprocessing import (
 # =============================================================================
 # USER SETTINGS: edit here, no command-line arguments are required
 # =============================================================================
-from benchmarks.paths import EXTERNAL
+from lusbench.paths import EXTERNAL
 PROJECT_ROOT = EXTERNAL / "april_medseg"
 sys.path.insert(0, str(PROJECT_ROOT))
 DATA_ROOT = (PROJECT_ROOT / "data/Size_512").resolve()
 OUTPUT_ROOT = PROJECT_ROOT / "output" / "binary_size512_benchmark"
 
 GPU_ID = 0
-RUN_MODE = "formal"  # 'smoke' first; change to 'formal' after it succeeds
+RUN_MODE = "formal"
 MODELS_TO_RUN = [
     # "unet",             # same-protocol control baseline
     # "aau_net",          # ultrasound-oriented attention CNN
@@ -121,19 +121,8 @@ EARLY_STOPPING_MIN_DELTA = 1e-4
 RESUME_FROM_LAST = True
 SKIP_COMPLETED_MODELS = True
 FAIL_FAST = False
-
-# Smoke run tests the entire pipeline quickly. Formal mode traverses the full
-# training set once per epoch without a replacement sampler.
+# Formal training traverses the full training set once per epoch.
 RUN_PRESETS = {
-    "smoke": {
-        "epochs": 2,
-        "samples_per_epoch": 128,
-        "patience": 5,
-        "val_interval": 1,
-        "max_val_samples": 64,
-        "max_test_samples": 64,
-        "warmup_epochs": 0,
-    },
     "formal": {
         "epochs": 600,
         "samples_per_epoch": None,

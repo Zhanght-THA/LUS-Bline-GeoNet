@@ -171,17 +171,6 @@ def training_step(model, optimizer, batch):
     return float(loss.detach()), float(grad_norm), {key: float(value) for key, value in parts.items()}
 
 
-def worst_batch(dataset, metadata, batch_size):
-    """Use real train images with the largest valid instance counts."""
-    from data import collate
-    assert 0 < batch_size <= len(dataset), 'Candidate exceeds available unique training images'
-    ranked = sorted(range(len(dataset)),
-                    key=lambda i: (-len(metadata['train'][dataset.files[i].name]['targets']),
-                                   dataset.files[i].name))
-    dataset.augment = False
-    indices = ranked[:batch_size]
-    batch = collate([dataset[index] for index in indices])
-    return batch, dict(filenames=batch[5], instances_per_image=[len(item) for item in batch[2]])
 
 
 def checkpoint(model, optimizer, scheduler, epoch, best, best_epoch, config, history):
@@ -314,77 +303,18 @@ def status(output, **fields):
     print(json.dumps(fields, allow_nan=False), flush=True)
 
 
-def smoke(args, config, model, optimizer, scheduler, datasets, metadata):
-    from data import collate
-    output = Path(args.output)
-    batch, selected = worst_batch(datasets['train'], metadata, args.batch_size)
-    model.train()
-    first_loss, _, _ = training_step(model, optimizer, batch)
-    scheduler.step()
-    model.eval()
-    with torch.no_grad():
-        result, eval_loss, eval_parts, eval_target = forward_loss(model, batch)
-        expected = result['logits'].detach().cpu()
-    del result, eval_loss, eval_parts, eval_target
-    atomic_save(output / 'smoke_checkpoint.pth',
-                checkpoint(model, optimizer, scheduler, 1, 0., 1, config, []))
-    # Free the first model before constructing the second: probe selected a true maximum batch.
-    del model, optimizer, scheduler
-    gc.collect()
-    torch.cuda.empty_cache()
-    saved = torch.load(output / 'smoke_checkpoint.pth', map_location='cpu', weights_only=True)
-    model, optimizer, scheduler = make_model_optimizer(args.model)
-    restore(saved, model, optimizer, scheduler, config)
-    check_nested_equal(model.state_dict(), saved['model'])
-    check_nested_equal(optimizer.state_dict(), saved['optimizer'])
-    check_nested_equal(scheduler.state_dict(), saved['scheduler'])
-    check_nested_equal(rng_state(), {key: saved[key] for key in rng_state()})
-    model.eval()
-    with torch.no_grad():
-        actual, eval_loss, eval_parts, eval_target = forward_loss(model, batch)
-        torch.testing.assert_close(actual['logits'].cpu(), expected, rtol=1e-4, atol=1e-5)
-    del actual, eval_loss, eval_parts, eval_target, expected, saved
-    model.train()
-    resumed_loss, norm, _ = training_step(model, optimizer, batch)
-    gradients = dict(model.named_parameters())
-    gradient_audit = {}
-    for prefix in ('backbone.', 'deep_adapter.', 'feature_adapter.', 'shape.', 'object.', 'refine.'):
-        values = [parameter.grad for name, parameter in gradients.items()
-                  if name.startswith(prefix) and parameter.grad is not None]
-        passed = bool(values) and all(torch.isfinite(value).all().item() for value in values)
-        passed = passed and any(torch.count_nonzero(value).item() > 0 for value in values)
-        assert passed, 'Missing, zero, or nonfinite gradients: ' + prefix
-        gradient_audit[prefix] = True
-    del gradients
-    model.eval()
-    validation_batch = collate([datasets['val'][index] for index in range(4)])
-    with torch.no_grad():
-        validation_result, validation_loss, validation_parts, validation_target = forward_loss(model, validation_batch)
-        validation_loss_value = float(validation_loss)
-    del validation_result, validation_loss, validation_parts, validation_target
-    report = dict(passed=True, strict_model_reload=True, full_optimizer_scheduler_rng_restore=True,
-                  eval_logits_close=True, finite_resumed_update=True, batch=args.batch_size,
-                  first_loss=first_loss, resumed_loss=resumed_loss, resumed_grad_norm=norm,
-                  validation_images=4, validation_loss=validation_loss_value,
-                  gradients=gradient_audit,
-                  peak_allocated_bytes=torch.cuda.max_memory_allocated(),
-                  peak_reserved_bytes=torch.cuda.max_memory_reserved(), selection=selected)
-    atomic_json(output / 'smoke_passed.json', report)
-    status(output, status='SMOKE_PASSED', report=report)
 
 
 def train(args):
     from data import collate
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
-    if (output / 'training_ready.json').exists() or (output / 'smoke_passed.json').exists():
+    if (output / 'training_ready.json').exists():
         raise RuntimeError('Output directory already contains a completed run')
     if (output / 'config.json').exists() and not args.resume:
         raise RuntimeError('Existing output preserved; use explicit --resume for a complete epoch checkpoint')
     if args.resume and not any((output / name).exists() for name in ('best.pth', 'last.pth')):
         raise RuntimeError('--resume requires a complete best.pth or last.pth')
-    if args.mode == 'smoke' and args.resume:
-        raise RuntimeError('Smoke uses an isolated fresh output')
     seed = json.loads((output / "config.json").read_text())["seed"] if args.resume else secrets.randbits(31)
     seed_everything(seed)
     status(output, status='VERIFYING_TRAIN_VAL_DATA', model=args.model)
@@ -411,12 +341,6 @@ def train(args):
         print(json.dumps(dict(status='RESUMED_COMPLETE_EPOCH', **resume_audit)), flush=True)
         del saved
     atomic_json(output / 'config.json', config)
-    if args.mode == 'smoke':
-        # Ownership must leave this scope so smoke can free the original CUDA model completely.
-        objects = [model, optimizer, scheduler]
-        del model, optimizer, scheduler
-        smoke(args, config, objects.pop(0), objects.pop(0), objects.pop(0), datasets, metadata)
-        return
     loaders = {split: DataLoader(dataset, batch_size=args.batch_size if split == 'train' else 4,
                 shuffle=split == 'train', num_workers=args.workers, pin_memory=True,
                 persistent_workers=False, collate_fn=collate, drop_last=False)
@@ -510,7 +434,7 @@ def main():
     for name in ('model', 'root', 'metadata', 'output'):
         parser.add_argument('--'+name, required=True, **({'choices': ('fpn_resnet34',)} if name == 'model' else {}))
     parser.add_argument('--batch-size', type=int, required=True)
-    parser.add_argument('--mode', choices=('train', 'smoke'), default='train')
+    parser.add_argument('--mode', choices=('train',), default='train')
     parser.add_argument('--workers', type=int, default=4)
     parser.add_argument('--resume', action='store_true')
     args = parser.parse_args()
@@ -524,7 +448,7 @@ def main():
                      model=args.model, mode=args.mode, time=time.time(), pid=os.getpid())
         atomic_json(output / ('failure_'+str(time.time_ns())+'.json'), error)
         # Preserve an existing completed status on accidental duplicate invocations.
-        if not (output / 'training_ready.json').exists() and not (output / 'smoke_passed.json').exists():
+        if not (output / 'training_ready.json').exists():
             atomic_json(output / 'status.json', error)
         traceback.print_exc()
         raise

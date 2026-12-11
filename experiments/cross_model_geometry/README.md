@@ -21,15 +21,9 @@ encoded as 0/1, with matching filenames under `train/images`, `train/masks`,
 training and validation masks.
 
 ```bash
-python experiments/cross_model_geometry/vm_unet/prepare.py data/Size_512 outputs/geometry.json
-python experiments/cross_model_geometry/vm_unet/train.py --model vm_unet_v2 \
-  --root data/Size_512 --metadata outputs/geometry.json --output outputs/vm_unet_geometry --batch-size 16
-
-python experiments/cross_model_geometry/s2denet/train.py --model s2denet \
-  --root data/Size_512 --metadata outputs/geometry.json --output outputs/s2denet_geometry --batch-size 16
-
-python experiments/cross_model_geometry/resnet34_fpn/train.py --model fpn_resnet34 \
-  --root data/Size_512 --metadata outputs/geometry.json --output outputs/resnet34_fpn_geometry --batch-size 32
+python tools/train.py proposed_vm_unet
+python tools/train.py proposed_s2denet
+python tools/train.py proposed_resnet34_fpn
 ```
 
 Each folder includes a `prepare.py` for geometry metadata. Training uses
@@ -40,9 +34,6 @@ and residual coefficients are preserved in the respective code/configuration.
 The `vm_unet_v2` model identifier is retained for compatibility with the
 upstream architecture registry and existing checkpoint configurations.
 
-Use `--mode smoke` with a separate empty output directory to check full-state
-restoration before training. Resume an interrupted formal run using the same
-arguments and `--resume`.
 The checkpoint contains model, optimizer, scheduler, history and RNG states.
 
 ## Loading for inference
