@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
-    with (ROOT / "Model_Configuration.csv").open(encoding="utf-8", newline="") as handle:
+    with (ROOT / "configs" / "Model_Configuration.csv").open(encoding="utf-8", newline="") as handle:
         weights = {r["Model"]: r["Checkpoint"] for r in csv.DictReader(handle)
                    if not r["Model"].startswith("proposed_")}
     parser = argparse.ArgumentParser(description=__doc__)

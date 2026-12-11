@@ -23,7 +23,7 @@ SAM2 is imported from the installed `sam2` package. SegFormer-B2 is constructed 
 
 ## Model configurations
 
-[Model_Configuration.csv](../Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Configuration basis identifies recorded settings, released trainer defaults or checkpoint-only evidence. Empty fields are unverified or inapplicable. Random is the default seed policy for new training; recorded seeds refer to archived runs. Ultralytics nbs is its nominal batch setting.
+[Model_Configuration.csv](../configs/Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Configuration basis identifies recorded settings, released trainer defaults or checkpoint-only evidence. Empty fields are unverified or inapplicable. Random is the default seed policy for new training; recorded seeds refer to archived runs. Ultralytics nbs is its nominal batch setting.
 
 For the final YOLO11l-seg run, set micro-batch 2, nbs 8 and patience 10 when invoking the family trainer. USFM uses channel 1 of a joint three-class checkpoint.
 

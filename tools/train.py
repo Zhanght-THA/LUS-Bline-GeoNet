@@ -57,7 +57,7 @@ def train_baseline(model, source, output):
 
 
 def main():
-    with (ROOT / "Model_Configuration.csv").open(encoding="utf-8", newline="") as handle:
+    with (ROOT / "configs" / "Model_Configuration.csv").open(encoding="utf-8", newline="") as handle:
         sources = {r["Model"]: r["Training source"] for r in csv.DictReader(handle) if r["Model"] != "usfm"}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", nargs="?", default="bgeonet",

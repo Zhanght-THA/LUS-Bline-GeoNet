@@ -16,10 +16,9 @@ flowchart LR
 
 ## Dataset and weights
 
-The clinical dataset contains 34,221 physician-annotated frames from 252 patients. The patient-disjoint training, validation and test sets contain 27,814, 3,691 and 2,716 frames from 202, 25 and 25 patients, respectively. [Dataset DOI](https://doi.org/10.5281/zenodo.24370395) (public record pending).
+The clinical dataset contains 34,221 physician-annotated frames from 252 patients. The patient-disjoint training, validation and test sets contain 27,814, 3,691 and 2,716 frames from 202, 25 and 25 patients, respectively.The dataset is available at https://doi.org/10.5281/zenodo.24370395.
 
-The [weight collection](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/tree/main) contains 36 baseline checkpoints, [B-GeoNet](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/blob/main/Proposed/B-GeoNet.pth) and three geometry-enhanced variants. Use the [checkpoint manifest](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/blob/main/manifest.json) and [model configurations](Model_Configuration.csv) to identify the corresponding files and training settings.
-
+The [weight collection](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/tree/main) contains 40 models. The training setting can be seen at /configs/Model_Configuration.csv
 ## Training and evaluation
 
 Run from the repository root using Python 3.11 and CUDA. Place the dataset under `data/Size_512/{train,val,test}/{images,masks}` with matching PNG filenames. Train B-GeoNet or evaluate its published weights:
@@ -39,4 +38,4 @@ python tools/train.py monai_unet
 python tools/evaluate.py monai_unet
 ```
 
-Evaluation downloads the selected published weights on first use and writes per-image and aggregate results under `outputs/`. Training draws a random seed by default. [Model-specific training sources](docs/benchmark.md) · [Architecture](docs/architecture.md) · [Metrics and timing](docs/protocol.md) · [Geometry variants](experiments/cross_model_geometry/README.md)
+Evaluation downloads the selected published weights on first use and writes per-image and aggregate results under `outputs/`.
