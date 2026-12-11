@@ -50,7 +50,7 @@ def import_evaluation_module():
     for name in candidates:
         try:
             return importlib.import_module(name)
-        except Exception as exc:  # retain exact causes for an actionable error
+        except Exception as exc:
             errors.append(f"{name}: {type(exc).__name__}: {exc}")
     raise SystemExit(
         "Cannot import the required USFM evaluation script. Put "

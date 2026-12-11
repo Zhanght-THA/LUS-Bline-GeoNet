@@ -58,7 +58,6 @@ class SegFormerBinaryWrapper(nn.Module):
         config.num_labels = 2
         config.id2label = {0: "background", 1: "consolidation"}
         config.label2id = {"background": 0, "consolidation": 1}
-        # The complete fine-tuned checkpoint is loaded strictly in main().
         self.net = SegformerForSemanticSegmentation(config)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -120,7 +119,6 @@ def evaluate_split(model: nn.Module, data_root: Path, split: str, size: int, mea
     dataset = EvalDataset(pairs, mean, std, labels, size)
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=False, num_workers=workers, pin_memory=device.type == "cuda", persistent_workers=workers > 0)
     model.eval()
-    # Exclude one-time CUDA/cuDNN initialization from efficiency statistics.
     warmup = dataset[0][0][None].to(device)
     for _ in range(2):
         with autocast_context(device, amp_dtype):

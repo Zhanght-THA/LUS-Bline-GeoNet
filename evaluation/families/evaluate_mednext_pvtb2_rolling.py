@@ -96,8 +96,6 @@ def build_model(
 
     from medseg.model_builder import build_model as april_build_model
 
-    # The APRIL snapshot used for training contains the implementation but
-    # does not register PVTB2-EMCAD in _SPECIAL_ARCHS.
     if model_name == "pvtb2_emcad":
         from medseg.models import networks
         from medseg.models.networks.transformer.pvtb2_emcad_model import (

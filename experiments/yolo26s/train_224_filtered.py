@@ -20,7 +20,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
-# ----------------------------- CONFIG ---------------------------------
 GPU_ID = 0
 os.environ["CUDA_VISIBLE_DEVICES"] = str(GPU_ID)
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
@@ -46,7 +45,6 @@ HORIZONTAL_FLIP_PROB = 0.50
 BRIGHTNESS_GAIN = 0.08
 TRANSLATE = 0.03
 SCALE = 0.08
-# ----------------------------------------------------------------------
 
 import cv2
 import numpy as np
@@ -207,7 +205,6 @@ class Native224MeanDiceValidator(SemanticSegmentationValidator):
         stats["benchmark/native_224_mean_dice"] = mean_dice
         stats["benchmark/native_224_std_dice"] = float(values.std(ddof=0))
         stats["benchmark/native_224_n"] = int(values.size)
-        # BaseTrainer uses and removes this key before early stopping/checkpointing.
         stats["fitness"] = mean_dice
         return stats
 

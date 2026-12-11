@@ -137,9 +137,6 @@ def command_for(spec, size, checkpoint, repo, data_root, weights_root,
     data224 = data_root / TRACKS[224]
     data = data_root / TRACKS[size]
     april = Path(config.get("april_root", repo / "third_party/april_medseg"))
-    # Lock execution to the exact checkpoint (and hash) recorded by ``plan``.
-    # Family evaluators read this process-local override instead of searching
-    # their directory again at run time.
     environment_assignments = [f"LUSBENCH_EXACT_CHECKPOINT={checkpoint}"]
     if config.get("legacy_unnormalized_input", True):
         environment_assignments.append("LUSBENCH_LEGACY_UNNORMALIZED_INPUT=1")
@@ -226,11 +223,7 @@ def command_for(spec, size, checkpoint, repo, data_root, weights_root,
             raise ValueError(
                 f"sam_extra_args for {size}/{spec.model} contains controlled flags: {collisions}"
             )
-        # Size-224 checkpoints were trained through the adapter, but the
-        # architecture and preprocessing still live in the corresponding base
-        # script. The rich evaluator must import that base script directly.
         training = repo / "experiments/foundation" / f"train_{spec.model}_512.py"
-        # Evaluate the paired test images with min_mask_pixels=0.
         forwarded = ["--data-root", str(data), "--resume", str(checkpoint),
                      "--min-mask-pixels", "0"]
         return base + [str(repo / "evaluation/foundation/evaluate_sam_checkpoints.py"),

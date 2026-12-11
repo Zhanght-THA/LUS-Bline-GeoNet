@@ -109,8 +109,6 @@ def main() -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     model = YOLO(str(checkpoint))
 
-    # First call constructs the Ultralytics predictor.  All subsequent calls
-    # pass through the raw-logit tap.
     warmup = str(selected_pairs[0][0])
     model.predict(
         source=warmup, imgsz=args.size, batch=1,

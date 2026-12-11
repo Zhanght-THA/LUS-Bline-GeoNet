@@ -350,8 +350,6 @@ class ConsolidationDataset(Dataset[dict[str, Any]]):
             interpolation=InterpolationMode.BILINEAR,
             antialias=True,
         )
-        # Official SAMUS uses torchvision.to_tensor on grayscale ultrasound.
-        # Its image encoder repeats one channel to RGB internally.
         return {"image": image, "mask": mask, "name": image_path.name}
 
 
@@ -361,8 +359,6 @@ def import_samus_registry(source_dir: Path):
     if not build_file.is_file():
         raise FileNotFoundError(f"SAMUS source is incomplete: {build_file}")
 
-    # Import the SAMUS package directly from its models directory. This avoids
-    # colliding with an unrelated top-level ``models`` package inside APRIL.
     sys.path.insert(0, str(models_dir))
     from segment_anything_samus import samus_model_registry
 
@@ -700,7 +696,6 @@ def checkpoint_payload(
     args: argparse.Namespace,
 ) -> dict[str, Any]:
     return {
-        # Raw SAMUS state keys preserve compatibility with the official model.
         "model": model.samus.state_dict(),
         "optimizer": optimizer.state_dict(),
         "scheduler": scheduler.state_dict(),

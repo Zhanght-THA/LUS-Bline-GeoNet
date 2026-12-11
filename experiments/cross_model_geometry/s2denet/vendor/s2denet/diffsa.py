@@ -22,12 +22,10 @@ class DiffSA(nn.Module):
         self.num_heads = num_heads
         self.temperature = nn.Parameter(torch.ones(num_heads, 1, 1))
 
-        # lambda / beta gates (Eq. 5): learnable scalars mixing the secondary
-        # (Q2, K2) representations into the primary (Q1, K1) ones.
         self.lambda_gate = nn.Parameter(torch.tensor(1.0))
         self.beta_gate = nn.Parameter(torch.tensor(1.0))
 
-        self.qkv = nn.Conv2d(dim, dim * 5, kernel_size=1, bias=qkv_bias)  # Q1, K1, Q2, K2, V
+        self.qkv = nn.Conv2d(dim, dim * 5, kernel_size=1, bias=qkv_bias)
         self.dwconv = nn.Conv2d(dim * 5, dim * 5, kernel_size=3, padding=1, groups=dim * 5, bias=qkv_bias)
         self.project_out = nn.Conv2d(dim, dim, kernel_size=1, bias=qkv_bias)
 

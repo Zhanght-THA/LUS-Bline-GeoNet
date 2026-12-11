@@ -345,7 +345,6 @@ class SAM2FixedFullBox(nn.Module):
         feature_maps = backbone_out["backbone_fpn"][-self.sam.num_feature_levels :]
         backbone_features = feature_maps[-1]
 
-        # Match SAM2ImagePredictor's single-image feature preparation.
         if self.sam.directly_add_no_mem_embed:
             no_mem = self.sam.no_mem_embed.permute(0, 2, 1).unsqueeze(-1)
             backbone_features = backbone_features + no_mem
@@ -358,7 +357,6 @@ class SAM2FixedFullBox(nn.Module):
         edge = float(self.sam.image_size - 1)
         box_corners = images.new_tensor([[0.0, 0.0], [edge, edge]])
         point_coords = box_corners.unsqueeze(0).expand(batch_size, -1, -1)
-        # SAM encodes a box as its top-left and bottom-right corners, labels 2 and 3.
         point_labels = torch.tensor(
             [2, 3], dtype=torch.int32, device=images.device
         ).unsqueeze(0).expand(batch_size, -1)
@@ -402,7 +400,6 @@ def configure_trainable_parameters(model: SAM2FixedFullBox, scope: str) -> None:
 
 def set_training_mode(model: SAM2FixedFullBox, scope: str) -> None:
     model.train()
-    # Unused video-memory modules should never update internal train-time state.
     model.sam.memory_attention.eval()
     model.sam.memory_encoder.eval()
     if scope == "decoder":
@@ -483,7 +480,6 @@ def autocast_context(amp: AmpConfig):
 
 
 def make_grad_scaler(amp: AmpConfig) -> torch.amp.GradScaler:
-    # BF16 has enough exponent range and does not require gradient scaling.
     return torch.amp.GradScaler("cuda", enabled=amp.enabled and amp.dtype == torch.float16)
 
 
@@ -659,7 +655,6 @@ def checkpoint_payload(
     patience_counter: int,
     args: argparse.Namespace,
 ) -> dict[str, Any]:
-    # Keep "model" compatible with official build_sam2 checkpoint loading.
     return {
         "model": model.sam.state_dict(),
         "optimizer": optimizer.state_dict(),

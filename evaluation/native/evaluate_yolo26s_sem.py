@@ -75,7 +75,6 @@ def evaluate_split(model: YOLO, data_root: Path, split: str, size: int, labels, 
     batch_rows: List[Dict[str, object]] = []
     top, bottom = [], []
     lesion_run = LesionRun("yolo26s_sem", size, output_dir / "lesion", split=split)
-    # Initialize the predictor and CUDA kernels outside reported measurements.
     for _ in range(2):
         model.predict(source=str(pairs[0][0]), imgsz=size, batch=1, device=device, verbose=False, stream=False)
     for batch_index, start_index in enumerate(tqdm(range(0, len(pairs), batch_size), desc=f"YOLO26 {split}"), 1):
@@ -104,8 +103,6 @@ def evaluate_split(model: YOLO, data_root: Path, split: str, size: int, labels, 
             pred = (semantic_class_map(result, size) == 1).astype(np.uint8)
             gt = read_binary_mask(mask_path, labels)
             if lesion_run is not None:
-                # Ultralytics semantic Results exposes a final class map here,
-                # not a validated dense foreground probability tensor.
                 lesion_run.add(image_path.name, gt, pred, None, inference_ms)
             row = compute_case(image_path.name, pred, gt, inference_ms)
             rows.append(row)

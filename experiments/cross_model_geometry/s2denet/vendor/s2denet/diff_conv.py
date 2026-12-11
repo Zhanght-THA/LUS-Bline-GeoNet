@@ -66,7 +66,6 @@ def create_pdc_func(pdc_type):
 
         return func
 
-    # pdc_type == 'np2d': second-order differential form (Eq. 1-4 in the paper).
     def func(x, weights, bias=None, stride=1, padding=1, dilation=1, groups=1):
         assert dilation in [1, 2], 'dilation for np2d_conv should be in 1 or 2'
         assert weights.size(2) == 3 and weights.size(3) == 3, 'kernel size for np2d_conv should be 3x3'

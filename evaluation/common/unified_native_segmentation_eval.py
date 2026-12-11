@@ -162,7 +162,6 @@ class NativeSegmentationDataset(Dataset):
         image_np = np.ascontiguousarray(image_np[None, ...])
         if self.in_channels == 3:
             image_np = np.repeat(image_np, 3, axis=0)
-        # Prepared benchmark masks are binary.  >0 also supports 0/255 PNGs.
         mask_np = np.ascontiguousarray((mask_np > 0).astype(np.int64))
 
         name = image_path.name
@@ -851,7 +850,6 @@ def evaluate_split(
     for batch_index, batch in enumerate(
         tqdm(loader, desc=f"{split} evaluation", unit="batch")
     ):
-        # H2D is intentionally outside the timed region.
         images = batch["image"].to(device, non_blocking=True)
         targets = batch["mask"]
         case_names = list(batch["case_name"])
@@ -876,7 +874,6 @@ def evaluate_split(
             }
         )
 
-        # Metrics begin only after the CUDA timer has stopped.
         pred_np = predictions.detach().cpu().numpy().astype(bool)
         prob_np = probs.detach().cpu().numpy().astype(np.float32)
         gt_np = targets.numpy().astype(bool)

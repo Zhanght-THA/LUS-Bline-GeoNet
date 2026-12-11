@@ -93,7 +93,6 @@ class MaskDecoder(nn.Module):
         self.boundary_decoder = BoundaryDecoder(in_channels=in_channels)
 
     def forward(self, x):
-        # x = [lf1, lf2, lf3, lf4, hf1, hf2, hf3, hf4]
         edge = self.boundary_decoder([x[4], x[5], x[6], x[7]])
 
         s2 = self.fuse32(x[2], x[3]) + edge[0]

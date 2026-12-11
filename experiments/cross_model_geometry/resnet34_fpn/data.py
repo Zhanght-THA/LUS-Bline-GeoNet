@@ -16,7 +16,6 @@ def targets(mask):
    vv=v[np.abs(t-z)<=max(2,length/14)]
    if len(vv):ws.append(2*max(.5,np.abs(vv).max()+.5));ts.append((z-lo)/length)
   if len(ws)!=8:reliable=False;continue
-  # Least squares linear FULL width along normal; endpoints remain PCA extrema.
   fitcoef=np.linalg.lstsq(np.stack([1-np.array(ts),ts],1),np.array(ws),rcond=None)[0];w0,w1=fitcoef
   if min(w0,w1)<1.022 or max(w0,w1)>255.5 or length/max(np.mean(ws),1)<2:reliable=False;continue
   p0=mean+lo*axis;p1=mean+hi*axis

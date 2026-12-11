@@ -55,7 +55,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-# Allow this file to be executed directly by its absolute path.
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
@@ -358,8 +357,6 @@ def make_rich_evaluate(module, model_name: str, reports: dict[str, Any], output_
                 ender.synchronize()
                 truth = masks >= 0.5
 
-                # Reuse the original function so the reported Mean Dice remains
-                # bit-for-bit aligned with the training script's evaluation.
                 batch_dice = module.per_image_dice(logits, masks, threshold)
 
                 if lesion_run is None:
@@ -515,8 +512,6 @@ def main() -> None:
     if args.gpu < 0:
         raise ValueError("--gpu must be non-negative")
 
-    # The imported benchmark scripts always use cuda:0. Restrict visibility
-    # before importing torch so cuda:0 maps to the requested physical GPU.
     os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
 
     script_path = resolve_benchmark_script(

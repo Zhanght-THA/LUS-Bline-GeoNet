@@ -57,76 +57,52 @@ from lusbench.preprocessing import (
 )
 
 
-# =============================================================================
-# USER SETTINGS: edit here, no command-line arguments are required
-# =============================================================================
 from lusbench.paths import EXTERNAL
 PROJECT_ROOT = EXTERNAL / "april_medseg"
 sys.path.insert(0, str(PROJECT_ROOT))
 
-# 你在 AutoDL 上解压/挂载数据后，只需要改这里。
-# 每个目录必须包含 train/val/test，并且每个 split 下有 images/ 和 masks/。
 DATA_ROOTS = {
     512: Path("./data/Size_512"),
     224: Path("./data/Size_224_filtered"),
 }
 RUN_SIZES = [512, 224]
 
-# 每次运行默认创建新的时间戳目录，避免覆盖。需要断点续训同一次实验时，
-# 手动固定 RUN_ID，例如 RUN_ID = "20260720_autodl_easy"。
 RUN_ID = os.environ.get("RUN_ID") or datetime.now().strftime("%Y%m%d_%H%M%S")
 OUTPUT_BASE = PROJECT_ROOT / "output" / f"autodl_easy_models_benchmark_{RUN_ID}"
-# The following globals are set per task by set_task_context().
 IMAGE_SIZE = RUN_SIZES[0]
 DATA_ROOT = DATA_ROOTS[IMAGE_SIZE]
 OUTPUT_ROOT = OUTPUT_BASE / f"size{IMAGE_SIZE}"
 
-# AutoDL 两张 A800 通常可见为 cuda:0 和 cuda:1。
-# 设置 GPU_IDS=[0] 则单卡顺序跑；设置 [0, 1] 则一个脚本内双卡并行调度任务。
 GPU_IDS = [0]
 RUN_MODE = "formal"
 
-# 低环境复杂度优先选择：CNN / Transformer / KAN / xLSTM。
-# 不放 U-RWKV/RWKV-UNet/SAM 系列，因为它们需要额外 CUDA kernel、prompt、预训练权重或特殊输入流程。
 MODELS_TO_RUN = [
-    # "nnunet_2d",       # nnU-Net 2D plain conv UNet
-    # "aau_net",         # Adaptive Attention U-Net, ultrasound-friendly CNN
-    "swinunet",        # Swin-UNet
-    "nnformer_2d",     # 2D nnFormer-style Transformer
-    # "sepnet",          # PVTv2-based polyp segmentation network; may try downloading PVT weights then fallback
-    # "nulite",          # lightweight FastViT-style model; pretrained disabled by this script
-    # "ukan",            # U-KAN
-    "xlstm_unet_bot",  # xLSTM-UNet bottleneck variant, pure torch/einops path
+    "swinunet",
+    "nnformer_2d",
+    "xlstm_unet_bot",
 ]
 
-NUM_CLASSES = 2  # 0 background, 1 foreground
-IN_CHANNELS = 3  # grayscale is replicated to three channels
-PRETRAINED = False  # fair architecture comparison: train every model from scratch where supported
+NUM_CLASSES = 2
+IN_CHANNELS = 3
+PRETRAINED = False
 SEED = secrets.randbits(31)
 DETERMINISTIC = False
 USE_AMP = True
 NUM_WORKERS = 4
 PIN_MEMORY = True
 
-# Fair training objective for all architectures.
 CE_WEIGHT = 0.40
 DICE_WEIGHT = 0.60
 FOREGROUND_CE_WEIGHT = 5.0
 GRAD_CLIP_NORM = 0.5
-DEFAULT_AMP_DTYPE = "bf16"  # bf16 is appropriate for A800; falls back to fp32 if unsupported.
+DEFAULT_AMP_DTYPE = "bf16"
 MAX_NONFINITE_BATCHES_PER_EPOCH = 20
 ABORT_ON_NONFINITE = False
 
-# Image-level sampling. When both positive and negative images exist, each
-# epoch samples approximately this fraction of positive images.
 BALANCE_POSITIVE_IMAGES = False
 TARGET_POSITIVE_IMAGE_FRACTION = 0.50
 
-# Input scaling is fixed [0,1], never per-image min-max normalization.  The
-# released CNN routes then use the fixed LUS-domain statistics from
-# lusbench.preprocessing; other families retain their native preprocessing.
 
-# Lung-ultrasound-safe augmentation. No vertical flip / 90-degree rotation.
 AUG_HORIZONTAL_FLIP_P = 0.50
 AUG_AFFINE_P = 0.35
 AUG_MAX_ROTATE_DEG = 8.0
@@ -140,18 +116,14 @@ AUG_NOISE_P = 0.15
 AUG_NOISE_STD = 0.02
 AUG_BLUR_P = 0.10
 
-# Validation/checkpoint policy.
 FIXED_VALIDATION_THRESHOLD = 0.50
 CHECKPOINT_SELECTION_METRIC = "dice_positive"
 EARLY_STOPPING_MIN_DELTA = 1e-4
 
-# Resume/overwrite behavior within the same RUN_ID.
 RESUME_FROM_LAST = True
 SKIP_COMPLETED_MODELS = True
 FAIL_FAST = False
 
-# Formal mode keeps a fixed compute budget per epoch for fairness and time control.
-# Set samples_per_epoch=None if you want a true full pass over every training image per epoch.
 RUN_PRESETS = {
     "formal": {
         "epochs": 600,
@@ -164,7 +136,6 @@ RUN_PRESETS = {
     },
 }
 
-# Per-size defaults: A800 usually has enough memory. If a model OOMs, lower the corresponding batch.
 SIZE_DEFAULTS = {
     512: {"batch_size": 4, "grad_accum": 1, "lr": 1e-4},
     224: {"batch_size": 16, "grad_accum": 1, "lr": 1e-4},
@@ -221,9 +192,6 @@ MODEL_SPECS = {
     },
 }
 
-# =============================================================================
-# Utilities
-# =============================================================================
 def seed_everything(seed: int) -> None:
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
@@ -314,9 +282,6 @@ def dependency_preflight(model_name: str) -> None:
 
 
 
-# =============================================================================
-# Dataset and augmentation
-# =============================================================================
 class ConsolidationDataset(Dataset):
     """Explicit split dataset; every file in the chosen split is used once."""
 
@@ -522,9 +487,6 @@ def build_train_sampler(dataset: ConsolidationDataset, output_root: Path, sample
     )
 
 
-# =============================================================================
-# Loss and metrics
-# =============================================================================
 class ForegroundDiceLoss(nn.Module):
     def __init__(self, smooth: float = 1.0) -> None:
         super().__init__()
@@ -664,9 +626,6 @@ class MetricAccumulator:
         }
 
 
-# =============================================================================
-# Model, optimization, and training
-# =============================================================================
 def get_model_spec(model_name: str) -> Dict[str, object]:
     if model_name not in MODEL_SPECS:
         raise KeyError(f"Unknown model spec: {model_name}")
@@ -753,7 +712,6 @@ def resolve_amp_dtype(name: str, device: torch.device) -> torch.dtype:
 
 
 def make_grad_scaler(enabled: bool, amp_dtype: torch.dtype):
-    # Gradient scaling is useful for FP16 but unnecessary for BF16/FP32.
     use_scaler = bool(enabled and amp_dtype == torch.float16)
     try:
         return torch.amp.GradScaler("cuda", enabled=use_scaler)
@@ -807,7 +765,6 @@ def train_one_epoch(
         with autocast_context(USE_AMP and device.type == "cuda", amp_dtype):
             logits = unwrap_primary_output(model(images))
 
-        # Compute CE + Dice in FP32 even when the backbone uses BF16/FP16.
         logits_f32 = logits.float()
         if not torch.isfinite(logits_f32).all():
             nonfinite_batches += 1
@@ -1098,8 +1055,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
         start_epoch = int(ckpt.get("epoch", 0)) + 1
         best_score = float(ckpt.get("best_score", -float("inf")))
         best_epoch = int(ckpt.get("best_epoch", 0))
-        # Validation runs every epoch in formal mode, so this exactly restores
-        # the early-stopping counter after an interrupted run.
         epochs_without_improvement = max(0, int(ckpt.get("epoch", 0)) - best_epoch)
         print(
             f"Resumed from epoch {start_epoch}; best_score={best_score:.6f}; "
@@ -1189,7 +1144,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
             model_name,
             model_cfg,
         )
-        # Add convenience metadata not required for loading.
         try:
             ckpt = torch.load(last_path, map_location="cpu", weights_only=True)
             ckpt["best_epoch"] = best_epoch
@@ -1233,7 +1187,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
             break
 
     if not best_path.exists():
-        # This can happen only if validation produced NaN in an unusual dataset.
         shutil.copy2(last_path, best_path)
     load_checkpoint(best_path, model, device)
 

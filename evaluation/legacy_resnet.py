@@ -25,7 +25,7 @@ import platform
 import time
 try:
     from importlib.metadata import PackageNotFoundError, version as package_version
-except ImportError:  # Python 3.7 compatibility
+except ImportError:
     from importlib_metadata import PackageNotFoundError, version as package_version
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, MutableMapping, Optional, Sequence, Tuple
@@ -141,15 +141,12 @@ class BenchmarkDataset(Dataset):
             raise RuntimeError(f"Cannot read mask: {path}")
         if mask.ndim == 3:
             mask = mask[..., 0]
-        # Prepared benchmark datasets are binary: task foreground == 1.
         return (mask == 1).astype(np.uint8)
 
     def _normalize(self, gray: np.ndarray) -> np.ndarray:
         if self.input_channels == 1:
             image = gray[None, ...]
             if self.normalization == "imagenet":
-                # A one-channel old checkpoint cannot literally use RGB ImageNet
-                # normalization; use the average statistics and record this choice.
                 image = (image - np.mean([0.485, 0.456, 0.406])) / np.mean(
                     [0.229, 0.224, 0.225]
                 )
@@ -298,8 +295,6 @@ def infer_model_dimensions(state: Mapping[str, torch.Tensor]) -> Tuple[int, int,
     ]
     if not output_candidates:
         raise KeyError("Cannot infer output channels: segmentation_head was not found")
-    # The final segmentation convolution/bias has the smallest plausible output
-    # channel count. Prefer a weight tensor over bias for a more useful audit key.
     output_candidates.sort(key=lambda item: (int(item[1].shape[0]), item[1].ndim != 4))
     output_key, output_weight = output_candidates[0]
     output_channels = int(output_weight.shape[0])
@@ -376,7 +371,6 @@ def build_model(
 def load_state_strict(model: torch.nn.Module, state: Mapping[str, torch.Tensor], path: Path) -> None:
     model_keys = set(model.state_dict())
     candidates: List[Dict[str, torch.Tensor]] = [dict(state), strip_common_wrappers(state)]
-    # Some training wrappers prefix only the actual SMP model keys.
     for prefix in ("model.", "module.", "net.", "network.", "segmentation_model."):
         reduced = {
             key[len(prefix):]: value for key, value in state.items() if key.startswith(prefix)
@@ -407,9 +401,9 @@ def resolve_decode(
         if output_channels == 1:
             channel = 0
         elif output_channels == 2:
-            channel = 1  # expected old order: B-line, consolidation
+            channel = 1
         elif output_channels == 3:
-            channel = 2  # expected old order: background, B-line, consolidation
+            channel = 2
         else:
             raise ValueError(
                 f"Cannot safely infer foreground channel for {output_channels} outputs; "
@@ -482,8 +476,6 @@ def hd_metrics(pred: np.ndarray, gt: np.ndarray) -> Tuple[float, float]:
     if not gt.any():
         return (0.0, 0.0) if not pred.any() else (diagonal, diagonal)
     if not pred.any():
-        # Benchmark convention: report the empty-prediction count separately and
-        # exclude undefined surface distances from HD/HD95 mean and std.
         return float("nan"), float("nan")
     pred_surface, gt_surface = surface(pred.astype(bool)), surface(gt.astype(bool))
     distances = np.concatenate(
@@ -809,7 +801,6 @@ def main() -> None:
                 persistent_workers=args.workers > 0,
             )
 
-            # Preflight catches spatial/output/AMP incompatibility before the full run.
             sample = next(iter(loader))
             sample_images = sample["image"].to(device, non_blocking=True)
             with torch.inference_mode(), torch.autocast(

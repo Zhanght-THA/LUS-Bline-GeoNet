@@ -39,7 +39,6 @@ class GeometryAdapter(GeometryBase):
             for h in handles:h.remove()
         deep,feature=taps['deep'],taps['feature']
         assert deep.shape[1:]==(128,64,64) and feature.shape[1:]==(8,512,512)
-        # This is exactly the native pre-sigmoid sum, before the FP32 loss cast.
         pixel=(taps['mask_head_logits']+edge).float()
         self.last_feature_shapes={'deep':tuple(deep.shape),'decoder':tuple(feature.shape)}
         return deep,feature,pixel,edge,probability

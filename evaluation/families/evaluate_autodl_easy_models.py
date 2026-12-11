@@ -66,13 +66,8 @@ from lusbench.preprocessing import (
 )
 
 
-# =============================================================================
-# USER SETTINGS
-# =============================================================================
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-# Canonical source used to rebuild nnU-Net, AAU-Net, FPN-ResNet34, and
-# DeepLabV3+-ResNet34 for checkpoint-only evaluation.
 TRAINING_SCRIPT: Optional[Path] = (
     PROJECT_ROOT / "experiments/april/train_general.py"
 )
@@ -95,7 +90,6 @@ MAX_BATCH_BY_SIZE = {224: 256, 512: 64}
 VISUAL_CASES = 5
 VISUAL_ALPHA = 0.45
 
-# Only models built by the supplied training script are listed here.
 MODEL_FAMILY = {
     "nnunet_2d": "CNN",
     "aau_net": "CNN",
@@ -298,7 +292,6 @@ def load_model_checkpoint(model: torch.nn.Module, checkpoint_path: Path, device:
     try:
         model.load_state_dict(state, strict=True)
     except RuntimeError:
-        # Compatibility with checkpoints saved from DataParallel.
         if state and all(str(k).startswith("module.") for k in state):
             stripped = {str(k)[7:]: v for k, v in state.items()}
             model.load_state_dict(stripped, strict=True)
@@ -315,7 +308,6 @@ def make_eval_dataset(
     *,
     normalize_input: bool,
 ):
-    # train=False is deliberate: train-set evaluation must not apply random augmentation.
     return training.ConsolidationDataset(
         data_root / split,
         train=False,
@@ -739,7 +731,6 @@ def evaluate_split(
     for batch_index, batch in enumerate(
         tqdm(loader, desc=f"{split} evaluation", unit="batch")
     ):
-        # Host-to-device transfer occurs before timing by protocol.
         images = batch["image"].to(device, non_blocking=True)
         targets = batch["label"]
         case_names = list(batch["case_name"])
@@ -768,7 +759,6 @@ def evaluate_split(
             }
         )
 
-        # Metric computation begins only after inference timing has ended.
         pred_np = predictions.detach().cpu().numpy().astype(bool)
         prob_np = probs.detach().cpu().numpy().astype(np.float32)
         gt_np = targets.numpy().astype(bool)
@@ -918,7 +908,7 @@ def evaluate_one_model(
             threshold,
         )
     else:
-        eval_batch = 1  # B-line standardized single-image latency
+        eval_batch = 1
     warmup_model(
         training,
         model,

@@ -23,9 +23,6 @@ import torch.nn.functional as F
 from typing import List
 
 
-# ---------------------------------------------------------------------------
-# CBAM modules ( 忠实 to original vmunet _ v2. py ) / CBAM modules (faithful to original vmunet_v2.py)
-# ---------------------------------------------------------------------------
 
 class ChannelAttention(nn.Module):
     """CBAM 通道 注意力。
@@ -64,9 +61,6 @@ class SpatialAttention(nn.Module):
         return self.sigmoid(self.conv1(x))
 
 
-# ---------------------------------------------------------------------------
-# Helper modules ( 忠实 to original vmunet _ v2. py ) / Helper modules (faithful to original vmunet_v2.py)
-# ---------------------------------------------------------------------------
 
 class BasicConv2d(nn.Module):
     """Conv + BN + ReLU (used as TransLayer)."""
@@ -81,7 +75,6 @@ class BasicConv2d(nn.Module):
         self.relu = nn.ReLU(inplace=True)
 
     def forward(self, x):
-        # Faithful to official: relu is defined but NOT applied in forward
         x = self.conv(x)
         x = self.bn(x)
         return x
@@ -116,9 +109,6 @@ class SDI(nn.Module):
         return ans
 
 
-# ---------------------------------------------------------------------------
-# VMUNet – full 模型 / VMUNet – full model
-# ---------------------------------------------------------------------------
 
 class VMUNet(nn.Module):
     """VM-UNet-V2: Vision Mamba UNet V2.
@@ -151,7 +141,6 @@ class VMUNet(nn.Module):
 
         dims = [embed_dim * (2 ** i) for i in range(len(depths))]
 
-        # ---- 编码器 / ---- Encoder: VSSM backbone ----
         from .vm_unet_encoder import VMUNetEncoder
         self.encoder = VMUNetEncoder(
             in_channels=in_channels, img_size=img_size,
@@ -159,7 +148,6 @@ class VMUNet(nn.Module):
             drop_path_rate=drop_path_rate,
         )
 
-        # - - - - CBAM 注意力 per scale - - - - / ---- CBAM attention per scale ----
         self.ca_1 = ChannelAttention(dims[0])
         self.sa_1 = SpatialAttention()
         self.ca_2 = ChannelAttention(dims[1])
@@ -169,25 +157,20 @@ class VMUNet(nn.Module):
         self.ca_4 = ChannelAttention(dims[3])
         self.sa_4 = SpatialAttention()
 
-        # - - - - TransLayer: project each scale to mid _ 通道 - - - - / ---- TransLayer: project each scale to mid_channel ----
         self.Translayer_1 = BasicConv2d(dims[0], mid_channel, 1)
         self.Translayer_2 = BasicConv2d(dims[1], mid_channel, 1)
         self.Translayer_3 = BasicConv2d(dims[2], mid_channel, 1)
         self.Translayer_4 = BasicConv2d(dims[3], mid_channel, 1)
 
-        # ---- SDI: cross-scale integration ----
         self.sdi_1 = SDI(mid_channel)
         self.sdi_2 = SDI(mid_channel)
         self.sdi_3 = SDI(mid_channel)
         self.sdi_4 = SDI(mid_channel)
 
-        # - - - - 分割 heads ( one per scale ) - - - - / ---- Segmentation heads (one per scale) ----
         self.seg_outs = nn.ModuleList([
             nn.Conv2d(mid_channel, num_classes, 1, 1) for _ in range(4)
         ])
 
-        # ---- 解码器 / ---- Decoder deconvolution layers ----
-        # Faithful to official: no output_padding (kernel=4, stride=2, padding=1 → exact 2x)
         self.deconv2 = nn.ConvTranspose2d(mid_channel, mid_channel,
                                           kernel_size=4, stride=2,
                                           padding=1,
@@ -200,7 +183,6 @@ class VMUNet(nn.Module):
                                           kernel_size=4, stride=2,
                                           padding=1,
                                           bias=False)
-        # 深度 supervision 合并: 上采样 second-finet seg _ out by 2x / Deep supervision merge: upsample second-finet seg_out by 2x
         self.deconv6 = nn.ConvTranspose2d(num_classes, num_classes, 3,
                                           stride=2, padding=1,
                                           output_padding=1)
@@ -208,38 +190,33 @@ class VMUNet(nn.Module):
     def forward(self, x):
         H_in, W_in = x.shape[2:]
 
-        # Handle single-channel 输入 / Handle single-channel input
         if x.size(1) == 1:
             x = x.repeat(1, 3, 1, 1)
 
-        # ---- 编码器 / ---- Encoder ----
-        feats = self.encoder(x)  # 4 tensors: f1(H/4), f2(H/8), f3(H/16), f4(H/32)
-        f1, f2, f3, f4 = feats  # already in (B, C, H, W) format
+        feats = self.encoder(x)
+        f1, f2, f3, f4 = feats
 
-        # ---- CBAM refinement + TransLayer projection ----
         f1 = self.ca_1(f1) * f1
         f1 = self.sa_1(f1) * f1
-        f1 = self.Translayer_1(f1)   # -> mid_channel
+        f1 = self.Translayer_1(f1)
 
         f2 = self.ca_2(f2) * f2
         f2 = self.sa_2(f2) * f2
-        f2 = self.Translayer_2(f2)   # -> mid_channel
+        f2 = self.Translayer_2(f2)
 
         f3 = self.ca_3(f3) * f3
         f3 = self.sa_3(f3) * f3
-        f3 = self.Translayer_3(f3)   # -> mid_channel
+        f3 = self.Translayer_3(f3)
 
         f4 = self.ca_4(f4) * f4
         f4 = self.sa_4(f4) * f4
-        f4 = self.Translayer_4(f4)   # -> mid_channel
+        f4 = self.Translayer_4(f4)
 
-        # ---- SDI aggregation ----
-        f41 = self.sdi_4([f1, f2, f3, f4], f4)   # at f4 resolution
-        f31 = self.sdi_3([f1, f2, f3, f4], f3)   # at f3 resolution
-        f21 = self.sdi_2([f1, f2, f3, f4], f2)   # at f2 resolution
-        f11 = self.sdi_1([f1, f2, f3, f4], f1)   # at f1 resolution
+        f41 = self.sdi_4([f1, f2, f3, f4], f4)
+        f31 = self.sdi_3([f1, f2, f3, f4], f3)
+        f21 = self.sdi_2([f1, f2, f3, f4], f2)
+        f11 = self.sdi_1([f1, f2, f3, f4], f1)
 
-        # ---- 解码器 / ---- Decoder: progressive upsampling + skip addition ----
         seg_outs = []
         seg_outs.append(self.seg_outs[0](f41))
 
@@ -252,20 +229,16 @@ class VMUNet(nn.Module):
         y = self.deconv4(y) + f11
         seg_outs.append(self.seg_outs[3](y))
 
-        # - - - - 上采样 all seg outputs to patch-embed 分辨率 ( 4x ) - - - - / ---- Upsample all seg outputs to patch-embed resolution (4x) ----
         for i in range(len(seg_outs)):
             seg_outs[i] = F.interpolate(seg_outs[i], scale_factor=4,
                                         mode='bilinear', align_corners=False)
 
-        # - - - - Final 输出 - - - - / ---- Final output ----
         if self.deep_supervision:
-            # 合并 two finest levels: best + upsampled 2nd-best / Merge two finest levels: best + upsampled 2nd-best
             out_best = seg_outs[-1]
             out_second = self.deconv6(seg_outs[-2])
             result = out_best + out_second
             if self.num_classes == 1:
                 result = torch.sigmoid(result)
-            # Crop / pad to original 输入 大小 / Crop/pad to original input size
             if result.shape[2:] != (H_in, W_in):
                 result = F.interpolate(result, size=(H_in, W_in),
                                        mode='bilinear', align_corners=False)

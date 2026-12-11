@@ -25,8 +25,6 @@ from typing import List
 from functools import partial
 
 
-# Reuse SS2D, VSSBlock, and helpers from vmunet _ 编码器 ( same directory ) / Reuse SS2D, VSSBlock, and helpers from vmunet_encoder (same directory).
-# vmunet _ 编码器 is imported first in _ _ init _ _. py, so this is always available / vmunet_encoder is imported first in __init__.py, so this is always available.
 from .vmunet_blocks import (
     SS2D,
     VSSBlock,
@@ -103,14 +101,11 @@ class VMUNetEncoder(nn.Module):
         dims = [embed_dim * (2 ** i) for i in range(num_stages)]
         self.dims = dims
 
-        # 图块 嵌入: 步长 - 4 Conv2d - > ( B, H / 4, W / 4, C ) channels-last / Patch embedding: stride-4 Conv2d -> (B, H/4, W/4, C) channels-last
         self.patch_embed = PatchEmbed2D(
             patch_size=4, in_chans=in_channels, embed_dim=embed_dim)
 
-        # Stochastic 深度 ( linearly increasing ) / Stochastic depth (linearly increasing)
         dpr = [x.item() for x in torch.linspace(0, drop_path_rate, sum(depths))]
 
-        # VSS layers with PatchMerging2D 下采样 between 阶段 / VSS layers with PatchMerging2D downsampling between stages
         self.layers = nn.ModuleList()
         for i in range(num_stages):
             layer = _VSSLayer(
@@ -122,7 +117,6 @@ class VMUNetEncoder(nn.Module):
             )
             self.layers.append(layer)
 
-        # LayerNorm for each 阶段 输出 / LayerNorm for each stage output
         self.norms = nn.ModuleList([nn.LayerNorm(dims[i]) for i in range(num_stages)])
 
         self.out_channels = dims
@@ -131,14 +125,12 @@ class VMUNetEncoder(nn.Module):
             raise ValueError("This experiment permits random initialization only")
 
     def forward(self, x: torch.Tensor) -> List[torch.Tensor]:
-        # 图块 embed: ( B, C, H, W ) - > ( B, H / 4, W / 4, C ) / Patch embed: (B, C, H, W) -> (B, H/4, W/4, C)
         x = self.patch_embed(x)
 
         features: List[torch.Tensor] = []
         for i, layer in enumerate(self.layers):
             x_out, x = layer(x)
             x_out = self.norms[i](x_out)
-            # Convert from channels-last (B, H, W, C) to channels-first (B, C, H, W)
             feat = x_out.permute(0, 3, 1, 2).contiguous()
             features.append(feat)
 

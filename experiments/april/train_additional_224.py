@@ -70,83 +70,51 @@ from lusbench.preprocessing import (
 )
 
 
-# =============================================================================
-# USER SETTINGS: edit here, no command-line arguments are required
-# =============================================================================
 from lusbench.paths import EXTERNAL
 PROJECT_ROOT = EXTERNAL / "april_medseg"
 sys.path.insert(0, str(PROJECT_ROOT))
 
-# 你在 AutoDL 上解压/挂载数据后，只需要改这里。
-# 每个目录必须包含 train/val/test，并且每个 split 下有 images/ 和 masks/。
 DATA_ROOTS = {
     224: Path("./data/Size_224_filtered"),
 }
 RUN_SIZES = [224]
 
-# 每次运行默认创建新的时间戳目录，避免覆盖。需要断点续训同一次实验时，
-# 手动固定 RUN_ID，例如 RUN_ID = "20260720_autodl_easy"。
 RUN_ID = os.environ.get("RUN_ID") or datetime.now().strftime("%Y%m%d_%H%M%S")
 OUTPUT_BASE = PROJECT_ROOT / "output" / f"autodl_easy_models_benchmark_224_{RUN_ID}"
-# The following globals are set per task by set_task_context().
 IMAGE_SIZE = RUN_SIZES[0]
 DATA_ROOT = DATA_ROOTS[IMAGE_SIZE]
 OUTPUT_ROOT = OUTPUT_BASE / f"size{IMAGE_SIZE}"
 
-# AutoDL 两张 A800 通常可见为 cuda:0 和 cuda:1。
-# 设置 GPU_IDS=[0] 则单卡顺序跑；设置 [0, 1] 则一个脚本内双卡并行调度任务。
 GPU_IDS = [0]
 RUN_MODE = "formal"
 
-# 低环境复杂度优先选择：CNN / Transformer / KAN / xLSTM。
-# 不放 U-RWKV/RWKV-UNet/SAM 系列，因为它们需要额外 CUDA kernel、prompt、预训练权重或特殊输入流程。
 MODELS_TO_RUN = [
-    # Newly added models for this A800 Size_224 run.
-    # "mednext",          # MedNeXt (MICCAI 2023), APRIL 2D adaptation
-    # "pvtb2_emcad",      # PVTv2-B2 encoder + EMCAD decoder
-    # "rolling_unet",     # Rolling-Unet
-    "rwkv_unet",        # RWKV-UNet, variant B; requires APRIL WKV CUDA kernel
-    "u_rwkv",           # U-RWKV; requires APRIL WKV CUDA kernel
+    "rwkv_unet",
+    "u_rwkv",
 
-    # Previously available models. Uncomment only when you intentionally
-    # want to rerun them in the same protocol.
-    # "nnunet_2d",
-    # "aau_net",
-    # "swinunet",
-    # "nnformer_2d",
-    # "sepnet",
-    # "nulite",
-    # "ukan",
-    # "xlstm_unet_bot",
 ]
 
-NUM_CLASSES = 2  # 0 background, 1 foreground
-IN_CHANNELS = 3  # grayscale is replicated to three channels
-PRETRAINED = False  # fair architecture comparison: train every model from scratch where supported
+NUM_CLASSES = 2
+IN_CHANNELS = 3
+PRETRAINED = False
 SEED = secrets.randbits(31)
 DETERMINISTIC = False
 USE_AMP = True
 NUM_WORKERS = 4
 PIN_MEMORY = True
 
-# Fair training objective for all architectures.
 CE_WEIGHT = 0.40
 DICE_WEIGHT = 0.60
 FOREGROUND_CE_WEIGHT = 5.0
 GRAD_CLIP_NORM = 0.5
-DEFAULT_AMP_DTYPE = "bf16"  # bf16 is appropriate for A800; falls back to fp32 if unsupported.
+DEFAULT_AMP_DTYPE = "bf16"
 MAX_NONFINITE_BATCHES_PER_EPOCH = 20
 ABORT_ON_NONFINITE = False
 
-# Image-level sampling. When both positive and negative images exist, each
-# epoch samples approximately this fraction of positive images.
-BALANCE_POSITIVE_IMAGES = False  # 224 benchmark: traverse the dataset naturally; no pos/neg re-balancing
+BALANCE_POSITIVE_IMAGES = False
 TARGET_POSITIVE_IMAGE_FRACTION = 0.50
 
-# Input scaling is fixed [0,1], never per-image min-max normalization.  CNN
-# routes use the fixed LUS-domain statistics; other families remain unchanged.
 
-# Lung-ultrasound-safe augmentation. No vertical flip / 90-degree rotation.
 AUG_HORIZONTAL_FLIP_P = 0.50
 AUG_AFFINE_P = 0.35
 AUG_MAX_ROTATE_DEG = 8.0
@@ -160,18 +128,14 @@ AUG_NOISE_P = 0.15
 AUG_NOISE_STD = 0.02
 AUG_BLUR_P = 0.10
 
-# Validation/checkpoint policy.
 FIXED_VALIDATION_THRESHOLD = 0.50
-CHECKPOINT_SELECTION_METRIC = "dice_all"  # best epoch = highest mean Dice on 224x224 validation patches
+CHECKPOINT_SELECTION_METRIC = "dice_all"
 EARLY_STOPPING_MIN_DELTA = 1e-4
 
-# Resume/overwrite behavior within the same RUN_ID.
 RESUME_FROM_LAST = True
 SKIP_COMPLETED_MODELS = True
 FAIL_FAST = False
 
-# Formal mode keeps a fixed compute budget per epoch for fairness and time control.
-# Set samples_per_epoch=None if you want a true full pass over every training image per epoch.
 RUN_PRESETS = {
     "formal": {
         "epochs": 600,
@@ -184,7 +148,6 @@ RUN_PRESETS = {
     },
 }
 
-# Per-size defaults: A800 usually has enough memory. If a model OOMs, lower the corresponding batch.
 SIZE_DEFAULTS = {
     224: {"batch_size": 16, "grad_accum": 1, "lr": 1e-4},
 }
@@ -235,7 +198,6 @@ MODEL_SPECS = {
             "model_id": "S",
             "kernel_size": 3,
         },
-        # APRIL exposes a 2D adaptation of MedNeXt for 2D segmentation.
         "override_by_size": {
             224: {"batch_size": 16, "grad_accum": 1, "lr": 1e-4},
         },
@@ -245,7 +207,6 @@ MODEL_SPECS = {
         "arch_params": {
             "deep_supervision": False,
         },
-        # Keep effective batch = 16.
         "override_by_size": {
             224: {"batch_size": 256, "grad_accum": 2, "lr": 1e-4},
         },
@@ -264,7 +225,6 @@ MODEL_SPECS = {
         "arch_params": {
             "variant": "b",
         },
-        # Same effective batch (16), lower physical batch for the custom WKV path.
         "override_by_size": {
             224: {
                 "batch_size": 256,
@@ -274,8 +234,6 @@ MODEL_SPECS = {
                 "grad_clip_norm": 0.5,
             },
         },
-        # Size_224: first RWKV stage is 28x28 = 784 tokens.
-        # Compile the next safe ceiling instead of reusing the old Size_512 Tmax.
         "kernel_tmax": 1024,
     },
     "u_rwkv": {
@@ -287,8 +245,6 @@ MODEL_SPECS = {
             "se_ratio": 0.25,
             "deep_supervision": False,
         },
-        # U-RWKV applies WKV earlier at a higher token count. For Size_224
-        # the first sequence is 112x112=12544, so Tmax=16384 is sufficient.
         "override_by_size": {
             224: {
                 "batch_size": 256,
@@ -298,8 +254,6 @@ MODEL_SPECS = {
                 "grad_clip_norm": 0.5,
             },
         },
-        # Size_224: U-RWKV applies WKV after the 2x stem:
-        # 112x112 = 12544 tokens. 16384 is a safe compile-time ceiling.
         "kernel_tmax": 16384,
     },
 }
@@ -307,9 +261,6 @@ MODEL_SPECS = {
 
 _RWKV_KERNEL_CURRENT_TMAX: Optional[int] = None
 
-# =============================================================================
-# Utilities
-# =============================================================================
 def seed_everything(seed: int) -> None:
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
@@ -497,9 +448,6 @@ def _prepare_rwkv_kernel(model_name: str) -> None:
         f"[RWKV] compiling/loading APRIL WKV CUDA kernel: "
         f"model={model_name}, Tmax={t_max}"
     )
-    # APRIL's WKV module keeps a process-global loaded operator. Force reload
-    # when switching Tmax so rwkv_unet and u_rwkv can safely run sequentially
-    # in this same benchmark process.
     op = load_wkv_cuda(
         t_max=t_max,
         force=True,
@@ -525,8 +473,6 @@ def dependency_preflight(model_name: str) -> None:
         _prepare_rwkv_kernel(model_name)
         return
 
-    # Mamba/SAM families remain outside this script. They need their own
-    # environments/training semantics and are intentionally blocked here.
     excluded_models = {
         "swin_umamba", "mamba_unet", "vm_unet_v2", "nnmamba_2d", "dcm_net",
         "sam2", "sam3", "medsam", "samus", "sam_b", "sam_l", "mobile_sam",
@@ -539,9 +485,6 @@ def dependency_preflight(model_name: str) -> None:
 
 
 
-# =============================================================================
-# Dataset and augmentation
-# =============================================================================
 class ConsolidationDataset(Dataset):
     """Explicit split dataset; every file in the chosen split is used once."""
 
@@ -747,9 +690,6 @@ def build_train_sampler(dataset: ConsolidationDataset, output_root: Path, sample
     )
 
 
-# =============================================================================
-# Loss and metrics
-# =============================================================================
 class ForegroundDiceLoss(nn.Module):
     def __init__(self, smooth: float = 1.0) -> None:
         super().__init__()
@@ -889,9 +829,6 @@ class MetricAccumulator:
         }
 
 
-# =============================================================================
-# Model, optimization, and training
-# =============================================================================
 def get_model_spec(model_name: str) -> Dict[str, object]:
     if model_name not in MODEL_SPECS:
         raise KeyError(f"Unknown model spec: {model_name}")
@@ -1011,7 +948,6 @@ def resolve_amp_dtype(name: str, device: torch.device) -> torch.dtype:
     return torch.float16
 
 def make_grad_scaler(enabled: bool, amp_dtype: torch.dtype):
-    # FP16 才需要 GradScaler；BF16/FP32 不需要。
     use_scaler = bool(enabled and amp_dtype == torch.float16)
 
     if hasattr(torch, "amp") and hasattr(torch.amp, "GradScaler"):
@@ -1020,7 +956,6 @@ def make_grad_scaler(enabled: bool, amp_dtype: torch.dtype):
         except TypeError:
             return torch.amp.GradScaler(enabled=use_scaler)
 
-    # PyTorch 2.1.x
     return torch.cuda.amp.GradScaler(enabled=use_scaler)
 
 
@@ -1072,7 +1007,6 @@ def train_one_epoch(
         with autocast_context(USE_AMP and device.type == "cuda", amp_dtype):
             logits = unwrap_primary_output(model(images))
 
-        # Compute CE + Dice in FP32 even when the backbone uses BF16/FP16.
         logits_f32 = logits.float()
         if not torch.isfinite(logits_f32).all():
             nonfinite_batches += 1
@@ -1368,8 +1302,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
         start_epoch = int(ckpt.get("epoch", 0)) + 1
         best_score = float(ckpt.get("best_score", -float("inf")))
         best_epoch = int(ckpt.get("best_epoch", 0))
-        # Validation runs every epoch in formal mode, so this exactly restores
-        # the early-stopping counter after an interrupted run.
         epochs_without_improvement = max(0, int(ckpt.get("epoch", 0)) - best_epoch)
         print(
             f"Resumed from epoch {start_epoch}; best_score={best_score:.6f}; "
@@ -1459,7 +1391,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
             model_name,
             model_cfg,
         )
-        # Add convenience metadata not required for loading.
         try:
             ckpt = torch.load(last_path, map_location="cpu", weights_only=True)
             ckpt["best_epoch"] = best_epoch
@@ -1503,7 +1434,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
             break
 
     if not best_path.exists():
-        # This can happen only if validation produced NaN in an unusual dataset.
         shutil.copy2(last_path, best_path)
     load_checkpoint(best_path, model, device)
 

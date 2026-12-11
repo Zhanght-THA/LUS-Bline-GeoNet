@@ -6,7 +6,6 @@ Protocol identity: epochs=600, patience=15, warmup=10, random seed,
 effective batch=4, learning rate=1e-4, fixed inference threshold=0.5,
 and checkpoint selection by native-512 validation mean per-image Dice.
 """
-# This file does not balance images and never searches the test threshold.
 from __future__ import annotations
 
 import secrets
@@ -22,7 +21,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
-# ----------------------------- CONFIG ---------------------------------
 GPU_ID = 0
 os.environ["CUDA_VISIBLE_DEVICES"] = str(GPU_ID)
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
@@ -46,11 +44,10 @@ MIN_DELTA = 1e-4
 SEED = secrets.randbits(31)
 PREDICTION_THRESHOLD = 0.50
 HORIZONTAL_FLIP_PROB = 0.50
-AMP_ENABLED = False  # B-line stability run: FP32, no FP16 autocast
+AMP_ENABLED = False
 LOSS_W_BCE, LOSS_W_DICE, LOSS_W_TVERSKY = 0.40, 0.40, 0.20
 TVERSKY_ALPHA_FP, TVERSKY_BETA_FN = 0.40, 0.60
 POS_WEIGHT_CLIP = (1.0, 50.0)
-# ----------------------------------------------------------------------
 
 import cv2
 import numpy as np

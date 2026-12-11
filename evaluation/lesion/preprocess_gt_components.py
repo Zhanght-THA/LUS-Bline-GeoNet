@@ -112,7 +112,6 @@ def main():
                                             (np.arange(len(areas)) > 0))
                 cleaned = foreground & ~np.isin(labels, remove_ids)
                 _, retained = ndimage.label(cleaned, STRUCTURE_8)
-                # Benchmark contract is 0=background, 1=consolidation.
                 Image.fromarray(cleaned.astype(np.uint8), mode="L").save(
                     target_masks / name
                 )

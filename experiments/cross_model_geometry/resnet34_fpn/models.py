@@ -47,7 +47,6 @@ def _build_native(name: str) -> tuple[nn.Module, int]:
     if name == "segformer_b2":
         from transformers import SegformerConfig, SegformerForSemanticSegmentation
 
-        # MiT-B2 configuration with random parameter initialization.
         config = SegformerConfig(
             num_channels=3,
             num_encoder_blocks=4,
@@ -126,8 +125,6 @@ class GeometryAdapter(GeometryBase):
             "input_std", torch.tensor(1.0 if std is None else std).reshape(1, 1, 1, 1),
             persistent=False,
         )
-        # GeometryBase already zeroes this layer. Assert instead of applying a
-        # broad initializer that could silently undo this identity guarantee.
         assert torch.count_nonzero(self.refine[-1].weight).item() == 0
         assert torch.count_nonzero(self.refine[-1].bias).item() == 0
 
@@ -148,8 +145,6 @@ class GeometryAdapter(GeometryBase):
 
     @contextmanager
     def _feature_taps(self) -> Iterator[dict]:
-        # Call-local hooks retain no activation graph on the model between
-        # forwards. They observe native code; they do not replace any output.
         taps = {}
 
         def encoder_tap(_module, _inputs, output):
@@ -180,8 +175,6 @@ class GeometryAdapter(GeometryBase):
 
     def _native_features(self, image):
         with self._feature_taps() as taps:
-            # HF's native segmentation forward already requests encoder hidden
-            # states for its decode head, so no alternate encoder path is used.
             raw = _two_class_logits(self.backbone(self.preprocess(image)))
         if set(taps) != {"deep", "decoder"}:
             raise RuntimeError(f"Native feature taps missing: {sorted(taps)}")

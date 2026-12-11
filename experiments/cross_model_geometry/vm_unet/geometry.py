@@ -56,7 +56,6 @@ def losses(result,target,truth,instance_masks,reliable,A=1.,B=1.):
 
 
 def consistency_loss(result,reliable):
- # Only fully reliable images; the geometric target side is detached.
  p=result['logits'].float().sigmoid()
  g=result['geometry'].float().detach()
  use=torch.as_tensor(reliable,device=p.device,dtype=torch.bool)

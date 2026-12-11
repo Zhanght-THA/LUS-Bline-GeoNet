@@ -17,7 +17,6 @@ from typing import List, Optional
 from functools import partial
 
 
-# ---------- Selective Scan (hard dependency on mamba_ssm) ----------
 
 def _get_selective_scan_fn():
     """Get selective scan function from mamba_ssm (hard dependency).
@@ -45,7 +44,6 @@ def _get_selective_scan_fn():
 
 
 
-# Lazy-loaded cache: resolved on first use, not at import time
 _selective_scan_fn_cache = None
 
 
@@ -56,7 +54,6 @@ def _lazy_selective_scan_fn():
     return _selective_scan_fn_cache
 
 
-# ---------- SS2D: 4-direction Selective Scan 2D ----------
 
 class SS2D(nn.Module):
     """Selective Scan 2D: scans 图像 in 4 directions with Mamba SSM。
@@ -79,15 +76,12 @@ class SS2D(nn.Module):
         self.conv2d = nn.Conv2d(d_inner, d_inner, d_conv, padding=d_conv//2, groups=d_inner, bias=True)
         self.act = nn.SiLU()
 
-        # SSM 参数 for 4 directions / SSM parameters for 4 directions
-        # x_proj produces [dt_rank*4, d_state*4, d_state*4] interleaved
         self.x_proj_weight = nn.Parameter(torch.empty(4, d_inner, dt_rank + d_state * 2))
         nn.init.normal_(self.x_proj_weight, std=0.02)
         self.dt_projs = nn.ModuleList([
             nn.Linear(dt_rank, d_inner, bias=True) for _ in range(4)
         ])
 
-        # A, D 参数 / A, D parameters
         A = torch.arange(1, d_state + 1, dtype=torch.float32).unsqueeze(0).repeat(d_inner, 1)
         self.A_log = nn.Parameter(torch.log(A))
         self.D = nn.Parameter(torch.ones(d_inner))
@@ -103,13 +97,9 @@ class SS2D(nn.Module):
         """
         B, C, H, W = x.shape
         L = H * W
-        # Direction 1: left-to-right, top-to-bottom (row-major)
         x1 = x.reshape(B, C, L)
-        # Direction 2: right-to-left, bottom-to-top (reverse)
         x2 = x1.flip(dims=[-1])
-        # Direction 3: top-to-bottom, left-to-right (column-major)
         x3 = x.permute(0, 1, 3, 2).reshape(B, C, L)
-        # Direction 4: bottom-to-top, right-to-left (reverse column-major)
         x4 = x3.flip(dims=[-1])
         return [x1, x2, x3, x4]
 
@@ -127,27 +117,22 @@ class SS2D(nn.Module):
         """x: (B, H, W, C) -> (B, H, W, C)"""
         B, H, W, C = x.shape
 
-        xz = self.in_proj(x)  # (B, H, W, 2*d_inner)
+        xz = self.in_proj(x)
         x_inner, z = xz.chunk(2, dim=-1)
 
-        x_inner = x_inner.permute(0, 3, 1, 2).contiguous()  # (B, d_inner, H, W)
-        x_inner = self.act(self.conv2d(x_inner))  # (B, d_inner, H, W)
+        x_inner = x_inner.permute(0, 3, 1, 2).contiguous()
+        x_inner = self.act(self.conv2d(x_inner))
 
-        # The selective-scan recurrence is numerically sensitive in FP16.
-        # Run its projections, exponentials, recurrence, merge, normalization,
-        # and gate in FP32, then cast back before the final output projection.
-        # Gradients still flow through the casts. This mirrors the force-FP32
-        # safety path used by modern VMamba implementations during training.
         original_dtype = x_inner.dtype
         device_type = x_inner.device.type
         with torch.autocast(device_type=device_type, enabled=False):
             x_inner_scan = x_inner.float()
             xs = self._scan_four_directions(x_inner_scan)
-            A = -torch.exp(self.A_log.float())  # (d_inner, d_state)
+            A = -torch.exp(self.A_log.float())
 
             ys = []
             for i in range(4):
-                xi = xs[i]  # (B, d_inner, L), FP32
+                xi = xs[i]
                 x_dbl = torch.einsum(
                     'bld,de->ble',
                     xi.transpose(1, 2),
@@ -195,7 +180,6 @@ class SS2D(nn.Module):
         return y
 
 
-# - - - - - - - - - - VSS 块 - - - - - - - - - - / ---------- VSS Block ----------
 
 class VSSBlock(nn.Module):
     """Visual State Space 块 from VM-UNet。
@@ -231,7 +215,6 @@ class DropPath(nn.Module):
         return output
 
 
-# - - - - - - - - - - 图块 Embed & 合并 - - - - - - - - - - / ---------- Patch Embed & Merge ----------
 
 class PatchEmbed2D(nn.Module):
     """图像 to 图块 嵌入。
@@ -242,8 +225,8 @@ class PatchEmbed2D(nn.Module):
         self.norm = norm_layer(embed_dim) if norm_layer else nn.Identity()
 
     def forward(self, x):
-        x = self.proj(x)  # (B, C, H, W)
-        x = x.permute(0, 2, 3, 1)  # (B, H, W, C)
+        x = self.proj(x)
+        x = x.permute(0, 2, 3, 1)
         x = self.norm(x)
         return x
 
@@ -264,13 +247,12 @@ class PatchMerging2D(nn.Module):
         x1 = x[:, 1::2, 0::2, :]
         x2 = x[:, 0::2, 1::2, :]
         x3 = x[:, 1::2, 1::2, :]
-        x = torch.cat([x0, x1, x2, x3], -1)  # (B, H/2, W/2, 4C)
+        x = torch.cat([x0, x1, x2, x3], -1)
         x = self.norm(x)
         x = self.reduction(x)
         return x
 
 
-# - - - - - - - - - - VSSLayer ( one 阶段 ) - - - - - - - - - - / ---------- VSSLayer (one stage) ----------
 
 class VSSLayer(nn.Module):
     """One 阶段 of VSS blocks + 可选 下采样。

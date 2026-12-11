@@ -68,10 +68,8 @@ MODEL_SPECS: Dict[str, Dict[str, Any]] = {
     "rwkv_unet": {
         "architecture": "rwkv_unet",
         "arch_params": {"variant": "b"},
-        # Keep the local Size_512 effective batch unchanged by default.
         "batch_size": 32,
         "grad_accum": 4,
-        # Size_224 first RWKV sequence is 28x28=784; 1024 is sufficient.
         "kernel_tmax": 1024,
     },
     "u_rwkv": {
@@ -85,7 +83,6 @@ MODEL_SPECS: Dict[str, Dict[str, Any]] = {
         },
         "batch_size": 32,
         "grad_accum": 4,
-        # WKV follows the 2x stem: 112x112=12544 tokens.
         "kernel_tmax": 16384,
     },
 }
@@ -102,9 +99,6 @@ PRESETS: Dict[str, Dict[str, Optional[int]]] = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Arguments
-# ---------------------------------------------------------------------------
 
 def parse_args() -> argparse.Namespace:
     script_dir = Path(__file__).resolve().parent
@@ -180,9 +174,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-# ---------------------------------------------------------------------------
-# Utilities
-# ---------------------------------------------------------------------------
 
 def seed_everything(seed: int, deterministic: bool) -> None:
     os.environ["PYTHONHASHSEED"] = str(seed)
@@ -331,16 +322,12 @@ def load_base512_module(
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
 
-    # Switch the proven training helpers into Size_224 mode.
     module.IMAGE_SIZE = IMAGE_SIZE
     module.FIXED_THRESHOLD = FIXED_THRESHOLD
 
     return module, path
 
 
-# ---------------------------------------------------------------------------
-# Dataset
-# ---------------------------------------------------------------------------
 
 class Filtered224Dataset(Dataset):
     """Paired native 224 image/mask dataset for binary segmentation."""
@@ -408,7 +395,6 @@ class Filtered224Dataset(Dataset):
         with Image.open(mask_path) as f:
             mask = f.convert("L")
 
-        # Reuse the exact augmentation from the verified Size_512 script.
         if self.augment:
             image, mask = self.base.ConsolidationDataset.augment_pair(
                 image, mask
@@ -416,7 +402,6 @@ class Filtered224Dataset(Dataset):
 
         image_arr = np.asarray(image, dtype=np.float32) / 255.0
 
-        # Match the Size_512 noise augmentation.
         if self.augment and random.random() < 0.15:
             noise = np.random.normal(
                 0.0, 0.02, image_arr.shape
@@ -508,9 +493,6 @@ def build_loaders(
     }
 
 
-# ---------------------------------------------------------------------------
-# Metrics: direct 224-patch evaluation
-# ---------------------------------------------------------------------------
 
 def safe_div(num: float, den: float, empty: float = 0.0) -> float:
     if den <= 0:
@@ -705,9 +687,6 @@ def dice_bins(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return result
 
 
-# ---------------------------------------------------------------------------
-# Model setup
-# ---------------------------------------------------------------------------
 
 def _check_rwkv_environment(
     model_name: str,
@@ -776,9 +755,6 @@ def prepare_model(
     raw_spec = MODEL_SPECS[model_name]
     base_module.IMAGE_SIZE = IMAGE_SIZE
 
-    # Critical fix:
-    # Do not call base_module.require_wkv_cuda() here.
-    # APRIL's RWKV model implementation will load/register WKV itself.
     _check_rwkv_environment(model_name, april_root)
 
     patch_id = None
@@ -809,9 +785,6 @@ def prepare_model(
     return model, model_cfg, patch_id
 
 
-# ---------------------------------------------------------------------------
-# Checkpoints
-# ---------------------------------------------------------------------------
 
 def checkpoint_payload(
     model: nn.Module,
@@ -846,9 +819,6 @@ def load_checkpoint(
     return payload
 
 
-# ---------------------------------------------------------------------------
-# Training
-# ---------------------------------------------------------------------------
 
 def train(args: argparse.Namespace) -> Dict[str, Any]:
     april_root = args.april_root.expanduser().resolve()
@@ -1039,7 +1009,6 @@ def train(args: argparse.Namespace) -> Dict[str, Any]:
         best_score = float(payload.get("best_score", -float("inf")))
 
         if history_path.is_file():
-            # Preserve prior no-improvement state approximately from best epoch.
             no_improvement = max(start_epoch - 1 - best_epoch, 0)
 
     print("=" * 96)

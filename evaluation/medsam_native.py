@@ -336,8 +336,6 @@ class ConsolidationDataset(Dataset[dict[str, Any]]):
             interpolation=InterpolationMode.BICUBIC,
             antialias=True,
         )
-        # Official MedSAM inference performs per-image min-max normalization and
-        # feeds [0,1] pixels directly to the image encoder.
         minimum = image.amin()
         maximum = image.amax()
         image = (image - minimum) / (maximum - minimum).clamp_min(1e-8)
@@ -377,7 +375,6 @@ class MedSAMFixedFullBox(nn.Module):
         boxes = images.new_tensor([0.0, 0.0, edge, edge])
         boxes = boxes.view(1, 1, 4).expand(batch_size, -1, -1)
 
-        # The prompt encoder is always frozen, matching official MedSAM training.
         with torch.no_grad():
             sparse_embeddings, dense_embeddings = self.sam.prompt_encoder(
                 points=None, boxes=boxes, masks=None
@@ -650,7 +647,6 @@ def checkpoint_payload(
     args: argparse.Namespace,
 ) -> dict[str, Any]:
     return {
-        # Raw SAM state keys preserve compatibility with the MedSAM architecture.
         "model": model.sam.state_dict(),
         "optimizer": optimizer.state_dict(),
         "scheduler": scheduler.state_dict(),
@@ -818,9 +814,6 @@ def main() -> None:
     if base_checkpoint_available:
         sam_model = registry["vit_b"](checkpoint=str(args.checkpoint))
     else:
-        # This MedSAM checkout converts checkpoint=None to Path(None).
-        # Extract the complete model state from the reviewed resume file
-        # solely for architecture construction, then delete the temporary.
         try:
             resume_for_init = torch.load(
                 args.resume, map_location="cpu", weights_only=True

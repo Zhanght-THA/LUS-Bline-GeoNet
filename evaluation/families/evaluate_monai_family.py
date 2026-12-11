@@ -135,7 +135,6 @@ def build_monai_model(
                 dropout_dim=2,
             )
         except TypeError:
-            # Compatibility with the older MONAI constructor used by some runs.
             network = VNet(
                 spatial_dims=2,
                 in_channels=1,

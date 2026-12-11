@@ -52,8 +52,6 @@ SUPPORTED_MODELS = {
     "yolo26l-sem": "semantic",
 }
 
-# Consumer RTX 4060 Ti 16 GB starting points. Ultralytics uses nbs below to
-# accumulate gradients to the benchmark's nominal/effective batch size.
 MICRO_BATCH = {
     ("yolo11s-seg", 512): 4,
     ("yolo11s-seg", 224): 16,
@@ -75,7 +73,6 @@ CASE_FIELDS = [
     "gt_cc", "pred_cc", "cc_delta", "abs_cc_delta", "inference_time_ms",
 ]
 
-# This is also the exact summary.csv order requested for the benchmark.
 SUMMARY_COLUMNS = [
     "Model", "Size", "Split",
     "Mean-dice", "Std-dice",
@@ -108,8 +105,6 @@ def parse_args() -> argparse.Namespace:
                         default=Path("./data"))
     parser.add_argument("--cache-root", type=Path, default=Path("./_yolo_family_cache"))
     parser.add_argument("--run-root", type=Path, default=Path("./sota_yolo_family_runs"))
-    # The documented launch directory is <repository-root>, whose existing
-    # benchmark summaries live under ./Evaluation.
     parser.add_argument("--evaluation-root", type=Path, default=Path("./Evaluation/YOLO"))
     parser.add_argument("--rebuild-cache", action="store_true")
     parser.add_argument("--labels", type=int, nargs="+", default=[1],
@@ -232,7 +227,7 @@ def list_pairs(data_root: Path, split: str, size: int) -> List[Tuple[Path, Path]
     for image_path in images:
         mask_path = find_mask(mask_dir, image_path)
         image = read_gray(image_path)
-        mask = read_binary_mask(mask_path, (1,))  # shape check only; real labels checked below
+        mask = read_binary_mask(mask_path, (1,))
         if image.shape != (size, size) or mask.shape != (size, size):
             raise ValueError(
                 f"Expected {size}x{size}: image={image.shape}, mask={mask.shape}, file={image_path}"
@@ -260,7 +255,6 @@ def mask_to_polygons(mask) -> List[List[Tuple[float, float]]]:
     for contour in contours:
         if contour.shape[0] < 3 or cv2.contourArea(contour) <= 0:
             continue
-        # Keep boundary detail; simplify only extremely dense contours.
         if contour.shape[0] > 1000:
             contour = cv2.approxPolyDP(contour, epsilon=0.25, closed=True)
         points = contour.reshape(-1, 2)
@@ -427,7 +421,7 @@ def build_instance_trainer():
                 gt_masks.shape[-2:], dtype=torch.bool, device=gt_masks.device
             )
             if not bool(gt_union.any()):
-                return native_stats  # same benchmark rule: exclude empty-GT cases
+                return native_stats
 
             pred_masks = preds.get("masks")
             pred_cls = preds.get("cls")
@@ -704,7 +698,6 @@ def summarize(rows: Sequence[Mapping[str, object]], split: str) -> Dict[str, obj
         "gt_empty_excluded_count": len(rows) - len(included),
         "evaluated_gt_nonempty_count": len(included),
     }
-    # Insert metrics in the benchmark's requested presentation order.
     for metric in ("dice", "iou", "recall", "precision"):
         mean, std, count = stats(metric, included)
         output[f"{metric}_mean"] = mean
@@ -911,8 +904,6 @@ def main() -> None:
         log(f"[{split}] samples={len(pairs)}, positive={positives}, negative={len(pairs)-positives}")
 
     if args.eval_only:
-        # Direct YOLO.predict below consumes source image paths. Building a
-        # training cache here would incorrectly require train/val splits.
         yaml_path = None
         cache_manifest = {"skipped": True, "reason": "checkpoint_evaluation_only"}
     else:
@@ -986,7 +977,6 @@ def main() -> None:
         "warmup_epochs": args.warmup_epochs, "patience": args.patience,
         "val": True, "save": True, "save_period": -1, "cache": False,
         "amp": not args.no_amp, "seed": args.seed,
-        # Seeded but fast, matching the other benchmark models; not bitwise deterministic.
         "deterministic": False,
         "rect": False, "multi_scale": 0.0, "cos_lr": True,
         "hsv_h": 0.0, "hsv_s": 0.0, "hsv_v": 0.08,
@@ -1023,7 +1013,6 @@ def main() -> None:
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
 
-    # One and only one post-training evaluation pass over train -> val -> test.
     selected_model = YOLO(str(selected_checkpoint))
     summaries: Dict[str, Mapping[str, object]] = {}
     for split in SPLITS:

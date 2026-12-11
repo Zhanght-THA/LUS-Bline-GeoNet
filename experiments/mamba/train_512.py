@@ -46,9 +46,6 @@ from torchvision.transforms import functional as TF
 from tqdm import tqdm
 
 
-# =============================================================================
-# USER SETTINGS: edit here, no command-line arguments are required
-# =============================================================================
 PROJECT_ROOT = Path(__file__).resolve().parent
 DATA_ROOT = (PROJECT_ROOT / "data/Size_512").resolve()
 OUTPUT_ROOT = PROJECT_ROOT / "output" / f"binary_size512_mamba_benchmark_{time.strftime('%Y%m%d_%H%M%S')}"
@@ -57,47 +54,38 @@ GPU_ID = 0
 RUN_MODE = "formal"
 MODELS_TO_RUN = [
     "swin_umamba",
-    "mamba_unet",      # Mamba-UNet
-    "vm_unet_v2",     # VM-UNet V2 (the APRIL registry has no BM-UNet V2)
-    "nnmamba_2d",     # 2D adaptation of nn-Mamba
-    "dcm_net",        # dual-encoder CNN-Mamba, ultrasound-oriented
+    "mamba_unet",
+    "vm_unet_v2",
+    "nnmamba_2d",
+    "dcm_net",
 ]
 
 IMAGE_SIZE = 512
-NUM_CLASSES = 2  # 0 background, 1 foreground
-IN_CHANNELS = 3  # grayscale is replicated to three channels
-PRETRAINED = False  # fair architecture comparison: train every model from scratch
+NUM_CLASSES = 2
+IN_CHANNELS = 3
+PRETRAINED = False
 SEED = secrets.randbits(31)
 DETERMINISTIC = False
 USE_AMP = True
-NUM_WORKERS = 4  # set 0 if Windows multiprocessing causes problems
+NUM_WORKERS = 4
 PIN_MEMORY = True
 
-# Fair training objective for all architectures.
 CE_WEIGHT = 0.40
 DICE_WEIGHT = 0.60
 FOREGROUND_CE_WEIGHT = 5.0
 GRAD_CLIP_NORM = 1.0
 
-# Numerical-stability safeguards. Mamba-family models are more sensitive to
-# fp16 overflow because the selective-scan recurrence contains exponentials and
-# long state propagation. The benchmark therefore supports per-model precision,
-# gradient clipping, warmup, and non-finite batch detection.
-DEFAULT_AMP_DTYPE = "fp16"  # fp16 | bf16 | fp32
+DEFAULT_AMP_DTYPE = "fp16"
 MAX_NONFINITE_BATCHES_PER_EPOCH = 2
 ABORT_ON_NONFINITE = True
 
-# Image-level sampling. When both positive and negative images exist, each
-# epoch samples approximately this fraction of positive images.
 BALANCE_POSITIVE_IMAGES = False
 TARGET_POSITIVE_IMAGE_FRACTION = 0.50
 
-# Input scaling: fixed [0,1], never per-image min-max normalization.
 NORMALIZE_INPUT = False
 INPUT_MEAN = 0.100638
 INPUT_STD = 0.145868
 
-# Lung-ultrasound-safe augmentation. No vertical flip / 90-degree rotation.
 AUG_HORIZONTAL_FLIP_P = 0.50
 AUG_AFFINE_P = 0.35
 AUG_MAX_ROTATE_DEG = 8.0
@@ -111,16 +99,13 @@ AUG_NOISE_P = 0.15
 AUG_NOISE_STD = 0.02
 AUG_BLUR_P = 0.10
 
-# Validation/checkpoint policy.
 FIXED_VALIDATION_THRESHOLD = 0.50
-CHECKPOINT_SELECTION_METRIC = "dice_positive"  # avoids empty-negative inflation
+CHECKPOINT_SELECTION_METRIC = "dice_positive"
 EARLY_STOPPING_MIN_DELTA = 1e-4
 
-# Resume/overwrite behavior.
 RESUME_FROM_LAST = True
 SKIP_COMPLETED_MODELS = True
 FAIL_FAST = False
-# Formal training traverses the complete training set.
 RUN_PRESETS = {
     "formal": {
         "epochs": 600,
@@ -133,13 +118,7 @@ RUN_PRESETS = {
     },
 }
 
-# Architecture-specific memory settings. All enabled defaults use an effective
-# batch size of 4 through gradient accumulation.
 MODEL_SPECS = {
-    # The four models use the same optimizer family, LR, warmup, physical batch,
-    # effective batch, precision policy, and stability safeguards. This makes the
-    # within-family benchmark easier to interpret. Architecture parameters follow
-    # APRIL's supplied general-network YAMLs or the constructors' defaults.
     "mamba_unet": {
         "architecture": "mamba_unet",
         "arch_params": {
@@ -217,9 +196,6 @@ MODEL_SPECS = {
 }
 
 
-# =============================================================================
-# Utilities
-# =============================================================================
 def seed_everything(seed: int) -> None:
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
@@ -305,9 +281,6 @@ def dependency_preflight(model_name: str) -> None:
             ) from exc
 
 
-# =============================================================================
-# Dataset and augmentation
-# =============================================================================
 class ConsolidationDataset(Dataset):
     """Explicit split dataset; every file in the chosen split is used once."""
 
@@ -511,9 +484,6 @@ def build_train_sampler(dataset: ConsolidationDataset, output_root: Path, sample
     )
 
 
-# =============================================================================
-# Loss and metrics
-# =============================================================================
 class ForegroundDiceLoss(nn.Module):
     def __init__(self, smooth: float = 1.0) -> None:
         super().__init__()
@@ -653,9 +623,6 @@ class MetricAccumulator:
         }
 
 
-# =============================================================================
-# Model, optimization, and training
-# =============================================================================
 def build_april_model(model_name: str) -> Tuple[nn.Module, Dict[str, object]]:
     dependency_preflight(model_name)
     if model_name not in MODEL_SPECS:
@@ -664,10 +631,6 @@ def build_april_model(model_name: str) -> Tuple[nn.Module, Dict[str, object]]:
 
     from medseg.model_builder import build_model
 
-    # The uploaded APRIL-MedSeg snapshot contains pvtb2_emcad_model.py and a
-    # YAML config, but omits this architecture from networks._SPECIAL_ARCHS.
-    # Register it at runtime so the benchmark can use the intended complete
-    # architecture without editing the upstream package.
     if model_name == "pvtb2_emcad":
         from medseg.models import networks
         from medseg.models.networks.transformer.pvtb2_emcad_model import PVTB2EMCAD
@@ -717,7 +680,6 @@ def resolve_amp_dtype(name: str, device: torch.device) -> torch.dtype:
 
 
 def make_grad_scaler(enabled: bool, amp_dtype: torch.dtype):
-    # Gradient scaling is useful for FP16 but unnecessary for BF16/FP32.
     use_scaler = bool(enabled and amp_dtype == torch.float16)
     try:
         return torch.amp.GradScaler("cuda", enabled=use_scaler)
@@ -771,7 +733,6 @@ def train_one_epoch(
         with autocast_context(USE_AMP and device.type == "cuda", amp_dtype):
             logits = unwrap_primary_output(model(images))
 
-        # Compute CE + Dice in FP32 even when the backbone uses BF16/FP16.
         logits_f32 = logits.float()
         if not torch.isfinite(logits_f32).all():
             nonfinite_batches += 1
@@ -1063,8 +1024,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
         start_epoch = int(ckpt.get("epoch", 0)) + 1
         best_score = float(ckpt.get("best_score", -float("inf")))
         best_epoch = int(ckpt.get("best_epoch", 0))
-        # Validation runs every epoch in formal mode, so this exactly restores
-        # the early-stopping counter after an interrupted run.
         epochs_without_improvement = max(0, int(ckpt.get("epoch", 0)) - best_epoch)
         print(
             f"Resumed from epoch {start_epoch}; best_score={best_score:.6f}; "
@@ -1154,7 +1113,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
             model_name,
             model_cfg,
         )
-        # Add convenience metadata not required for loading.
         try:
             ckpt = torch.load(last_path, map_location="cpu", weights_only=True)
             ckpt["best_epoch"] = best_epoch
@@ -1198,7 +1156,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
             break
 
     if not best_path.exists():
-        # This can happen only if validation produced NaN in an unusual dataset.
         shutil.copy2(last_path, best_path)
     load_checkpoint(best_path, model, device)
 

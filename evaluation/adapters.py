@@ -20,7 +20,6 @@ def module(name,path):
     sys.modules[name]=m
     spec.loader.exec_module(m);return m
 def allow_yolo(path,names):
-    # Only known installed neural-network classes, not arbitrary checkpoint callables.
     import ultralytics, collections
     allowed=[set,collections.OrderedDict]
     for name in names:
@@ -89,7 +88,6 @@ class Adapter:
                 native.load_model_delta(m,c['model_delta'],c['train_scope']);self.size=1008
             if n!='sam3':
                 state=c['model']
-                # Saved benchmark wrappers carry sam./samus. prefixes.
                 if set(state)==set(m.state_dict()):m.load_state_dict(state,strict=True)
                 else:raw.load_state_dict(state,strict=True)
             self.model=m.eval();return

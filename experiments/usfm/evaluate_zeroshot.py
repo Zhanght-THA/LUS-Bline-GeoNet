@@ -42,7 +42,6 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 
-# These imports register HVITBackbone4Seg with the MMSeg registry.
 try:
     import usdsgen  # noqa: F401
     import usdsgen.models  # noqa: F401
@@ -695,7 +694,6 @@ def main() -> None:
             persistent_workers=args.workers > 0,
         )
 
-        # Preflight before processing the complete split.
         sample = next(iter(loader))
         with torch.inference_mode(), torch.autocast(
             device_type=device.type, dtype=amp_dtype, enabled=amp_enabled

@@ -94,13 +94,10 @@ from lusbench.preprocessing import (
 )
 
 
-# =============================================================================
-# Fixed benchmark protocol
-# =============================================================================
 
 IMAGE_SIZE = 224
 NUM_CLASSES = 2
-IN_CHANNELS = 3  # replicated grayscale for a common loader
+IN_CHANNELS = 3
 FIXED_THRESHOLD = 0.50
 
 CE_WEIGHT = 0.40
@@ -152,7 +149,6 @@ ALL_MODELS = MONAI_MODELS + MAMBA_MODELS
 
 
 MODEL_SPECS: Dict[str, Dict[str, Any]] = {
-    # ------------------------------- MONAI -----------------------------------
     "monai_unet": {
         "family": "monai",
         "architecture": "benchmark_monai_unet",
@@ -206,7 +202,6 @@ MODEL_SPECS: Dict[str, Dict[str, Any]] = {
         "amp_dtype": "bf16",
     },
 
-    # ----------------------------- Mamba/SSM ---------------------------------
     "swin_umamba": {
         "family": "mamba",
         "architecture": "swin_umamba",
@@ -272,9 +267,6 @@ MODEL_SPECS: Dict[str, Dict[str, Any]] = {
 }
 
 
-# =============================================================================
-# CLI
-# =============================================================================
 
 def parse_args() -> argparse.Namespace:
     script_dir = Path(__file__).resolve().parent
@@ -350,9 +342,6 @@ def resolve_models(args: argparse.Namespace) -> List[str]:
     return list(ALL_MODELS)
 
 
-# =============================================================================
-# Reproducibility and utilities
-# =============================================================================
 
 def seed_everything(seed: int, deterministic: bool) -> None:
     os.environ["PYTHONHASHSEED"] = str(seed)
@@ -498,9 +487,6 @@ def audit_patient_split(data_root: Path) -> Dict[str, Any]:
     }
 
 
-# =============================================================================
-# Dataset and augmentation
-# =============================================================================
 
 class Consolidation224Dataset(Dataset):
     """Paired native 224 image/mask dataset for binary segmentation."""
@@ -653,7 +639,6 @@ class Consolidation224Dataset(Dataset):
             noise = torch.randn_like(image_tensor) * AUG_NOISE_STD
             image_tensor = torch.clamp(image_tensor + noise, 0.0, 1.0)
 
-        # Common input contract with the APRIL models.
         image_tensor = image_tensor.repeat(3, 1, 1)
 
         return {
@@ -735,9 +720,6 @@ def build_dataloaders(
     }
 
 
-# =============================================================================
-# Models
-# =============================================================================
 
 class _ReplicatedGrayInput(nn.Module):
     """Restore native one-channel MONAI input from replicated grayscale."""
@@ -907,9 +889,6 @@ def unwrap_primary_output(output: Any) -> torch.Tensor:
     if isinstance(output, (list, tuple)):
         if not output:
             raise RuntimeError("Model returned an empty sequence")
-        # MONAI BasicUNetPlusPlus and some deep-supervision networks may return
-        # a sequence. The first/final-resolution output is used for the common
-        # single-output benchmark loss.
         for value in output:
             if torch.is_tensor(value):
                 return value
@@ -924,7 +903,6 @@ def normalize_logits(logits: torch.Tensor, target_hw: Tuple[int, int]) -> torch.
             f"Expected BCHW logits, got {tuple(logits.shape)}"
         )
 
-    # Binary one-channel models are converted to equivalent two-class logits.
     if logits.shape[1] == 1:
         logits = torch.cat([-logits, logits], dim=1)
 
@@ -943,9 +921,6 @@ def normalize_logits(logits: torch.Tensor, target_hw: Tuple[int, int]) -> torch.
     return logits
 
 
-# =============================================================================
-# Loss, AMP and optimizer
-# =============================================================================
 
 def soft_dice_loss(logits: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
     probs = torch.softmax(logits.float(), dim=1)[:, 1]
@@ -1030,9 +1005,6 @@ def gradients_are_finite(model: nn.Module) -> bool:
     return True
 
 
-# =============================================================================
-# Metrics
-# =============================================================================
 
 def safe_div(num: float, den: float, empty_value: float = 0.0) -> float:
     if den <= 0:
@@ -1078,8 +1050,6 @@ class PatchMetricAccumulator:
         dice = safe_div(2 * tp, 2 * tp + fp + fn, empty_value=1.0)
         iou = safe_div(tp, tp + fp + fn, empty_value=1.0)
 
-        # All final 224 GT masks are positive. Precision may have zero predicted
-        # positives; in that case precision is 0. Recall is always defined.
         precision = safe_div(tp, tp + fp, empty_value=0.0)
         recall = safe_div(tp, tp + fn, empty_value=0.0)
         specificity = safe_div(tn, tn + fp, empty_value=0.0)
@@ -1241,9 +1211,6 @@ def evaluate(
     return accumulator.compute(), accumulator.rows
 
 
-# =============================================================================
-# Checkpoint IO
-# =============================================================================
 
 def save_checkpoint(
     path: Path,
@@ -1309,9 +1276,6 @@ def load_best_checkpoint(
     return payload
 
 
-# =============================================================================
-# Train one model
-# =============================================================================
 
 def resolve_model_runtime(
     model_name: str,
@@ -1623,8 +1587,6 @@ def train_one_model(
 
         scheduler.step()
 
-        # Save the resumable checkpoint after scheduler.step(), so resuming at
-        # epoch+1 restores exactly the LR state that a continuous run would use.
         save_checkpoint(
             last_path,
             model=model,
@@ -1820,9 +1782,6 @@ def summary_rows(
     return rows
 
 
-# =============================================================================
-# Main
-# =============================================================================
 
 def main() -> None:
     args = parse_args()

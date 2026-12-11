@@ -62,9 +62,6 @@ MODEL_SPECS: Dict[str, Dict[str, Any]] = {
 
 
 def check_rwkv_environment(model_name: str, april_root: Path) -> None:
-    # The suite invokes this environment by absolute Python path, which does
-    # not automatically prepend that environment's bin directory to PATH.
-    # torch.utils.cpp_extension locates the Ninja executable through PATH.
     environment_bin = str(Path(sys.executable).parent)
     path_entries = os.environ.get("PATH", "").split(os.pathsep)
     if environment_bin not in path_entries:
@@ -343,9 +340,6 @@ def run_parent(args: argparse.Namespace) -> None:
                     file=sys.stderr,
                     flush=True,
                 )
-    # Rebuild the aggregate from every result already present, not only from
-    # this invocation.  This lets a failed U-RWKV worker be resumed without
-    # dropping previously completed RWKV-UNet rows from the family report.
     rows: List[Dict[str, Any]] = []
     for size in (224, 512):
         for model_name in MODEL_NAMES:
@@ -389,10 +383,6 @@ def run_worker(args: argparse.Namespace) -> None:
     model_config["torch_extensions_dir"] = str(extension_cache)
     maximum = args.max_batch_224 if args.worker_size == 224 else args.max_batch_512
 
-    # A CUDA illegal-memory-access cannot be recovered from inside the same
-    # process. U-RWKV is therefore not batch-tuned by repeatedly increasing B.
-    # Use the exact per-size batch already validated by training unless the
-    # caller explicitly supplies --fixed-batch.
     auto_batch = not args.no_auto_batch
     training_batch = int(
         MODEL_SPECS[args.worker_model]["training_batch_size"][args.worker_size]

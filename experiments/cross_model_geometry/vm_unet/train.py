@@ -287,7 +287,6 @@ def select_resume_checkpoint(output, config, cuda_devices=None):
                 shutil.copy2(source, destination)
             files[name] = dict(sha256=sha256(destination), bytes=destination.stat().st_size)
     best_missing = 'best' not in candidates
-    # A last checkpoint taken on its best epoch is itself the authentic best state.
     if best_missing and selected['epoch'] == selected['best_epoch']:
         source = output / (chosen_role + '.pth')
         try:
@@ -458,7 +457,6 @@ def main():
         error = dict(status='FAILED_PRESERVED', error=repr(exc), traceback=traceback.format_exc(),
                      model=args.model, mode=args.mode, time=time.time(), pid=os.getpid())
         atomic_json(output / ('failure_'+str(time.time_ns())+'.json'), error)
-        # Preserve an existing completed status on accidental duplicate invocations.
         if not (output / 'training_ready.json').exists():
             atomic_json(output / 'status.json', error)
         traceback.print_exc()

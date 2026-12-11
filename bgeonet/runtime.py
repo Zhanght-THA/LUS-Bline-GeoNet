@@ -43,4 +43,4 @@ class Runtime:
             return self.forward(image)
         self.static.copy_(image)
         self.graph.replay()
-        return self.output  # Reusable buffer: clone before retaining across calls.
+        return self.output

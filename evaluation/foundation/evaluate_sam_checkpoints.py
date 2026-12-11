@@ -271,8 +271,6 @@ def summarize_cases(
     if not positive_rows:
         raise RuntimeError(f"No GT-positive rows collected for split {split!r}")
 
-    # The locked benchmark protocol excludes GT-empty cases from per-case
-    # segmentation and topology statistics.
     tp = sum(int(row["tp"]) for row in positive_rows)
     fp = sum(int(row["fp"]) for row in positive_rows)
     fn = sum(int(row["fn"]) for row in positive_rows)
@@ -427,8 +425,6 @@ def make_rich_evaluate(module, model_name: str, reports: dict[str, Any], output_
                 with module.autocast_context(amp):
                     logits, _ = model(images)
 
-                # Reuse the original function so the reported Mean Dice remains
-                # bit-for-bit aligned with the training script's evaluation.
                 batch_dice = module.per_image_dice(
                     logits,
                     masks,
@@ -546,9 +542,6 @@ def make_rich_evaluate(module, model_name: str, reports: dict[str, Any], output_
             raise RuntimeError(
                 f"No samples were evaluated for split {split!r}"
             )
-        # Persist the expensive per-case spatial measurements before any
-        # finalization or aggregation. If a later reporting step fails, this
-        # recovery CSV can be aggregated without running the model again.
         write_csv(
             output_dir / f"{split}_cases_metrics_recovery.csv",
             detailed_rows,
@@ -601,12 +594,8 @@ def main() -> None:
     args, forwarded = parse_args()
     if args.gpu < 0:
         raise ValueError("--gpu must be non-negative")
-    # Run this before importing a training script or loading a checkpoint so a
-    # missing metric dependency cannot waste another inference pass.
     require_spatial_metric_backend()
 
-    # The imported benchmark scripts always use cuda:0. Restrict visibility
-    # before importing torch so cuda:0 maps to the requested physical GPU.
     os.environ["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
 
     script_path = resolve_benchmark_script(
@@ -676,8 +665,6 @@ def main() -> None:
     )
     for split, payload in reports.items():
         rows = payload["rows"]
-        # This standardized summary is the source consumed by the final
-        # collector.  It intentionally replaces any legacy sparse summary.
         (output_dir / f"{split}_summary.json").write_text(
             json.dumps(payload["summary"], ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -687,8 +674,6 @@ def main() -> None:
             rows,
             CASE_FIELDS,
         )
-        # Keep the historical canonical filename, but enrich it with all
-        # per-case metrics so no later recovery depends on discarded masks.
         write_csv(
             output_dir / f"{split}_cases.csv",
             rows,

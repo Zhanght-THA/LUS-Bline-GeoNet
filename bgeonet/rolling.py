@@ -18,9 +18,6 @@ import math
 from .compat import DropPath, to_2tuple, trunc_normal_
 
 
-# ---------------------------------------------------------------------------
-# Helper modules (from original repo)
-# ---------------------------------------------------------------------------
 
 class DWConv(nn.Module):
     """深度可分离卷积 + 逐点卷积。
@@ -78,7 +75,6 @@ class Lo2(nn.Module):
     def forward(self, x, H, W):
         B, N, C = x.shape
 
-        # - - - OR-MLP 分支 1 ( row-shift → col-shift ) - - - / --- OR-MLP branch 1 (row-shift → col-shift) ---
         xn = x.transpose(1, 2).view(B, C, H, W).contiguous()
         x_cat = channel_shift(xn, 2, 1)
         x_s = x_cat.reshape(B, C, H * W).contiguous()
@@ -93,7 +89,6 @@ class Lo2(nn.Module):
         x_shift_c = self.fc2(x_shift_c)
         x_1 = self.drop(x_shift_c)
 
-        # - - - OR-MLP 分支 2 ( col-shift → row-shift, opposite direction ) - - - / --- OR-MLP branch 2 (col-shift → row-shift, opposite direction) ---
         xn = x.transpose(1, 2).view(B, C, H, W).contiguous()
         x_cat = channel_shift(xn, 3, -1)
         x_s = x_cat.reshape(B, C, H * W).contiguous()
@@ -108,7 +103,6 @@ class Lo2(nn.Module):
         x_shift_r = self.fc4(x_shift_r)
         x_2 = self.drop(x_shift_r)
 
-        # 合并 two OR-MLP branches / Merge two OR-MLP branches
         x_1 = torch.add(x_1, x)
         x_2 = torch.add(x_2, x)
         x1 = torch.cat([x_1, x_2], dim=2)
@@ -117,14 +111,12 @@ class Lo2(nn.Module):
         x1 = self.drop(x1)
         x1 = torch.add(x1, x)
 
-        # - - - DSC 分支 - - - / --- DSC branch ---
         x2 = x.transpose(1, 2).view(B, C, H, W)
         x2 = self.dwconv(x2, H, W)
         x2 = self.act2(x2)
         x2 = self.norm2(x2)
         x2 = x2.flatten(2).transpose(1, 2)
 
-        # 合并 DOR-MLP + DSC / Merge DOR-MLP + DSC
         x3 = torch.cat([x1, x2], dim=2)
         x3 = self.fc6(x3)
         x3 = self.drop(x3)
@@ -240,9 +232,6 @@ class D_DoubleConv(nn.Module):
         return self.conv(x)
 
 
-# ---------------------------------------------------------------------------
-# Rolling-UNet  (S / M / L)
-# ---------------------------------------------------------------------------
 
 def _build_rolling_unet(in_channels, num_classes, img_size, embed_dims,
                         block2_drop_extra, final_ch,
@@ -283,7 +272,6 @@ class _RollingUNetBase(nn.Module):
         norm_layer = nn.LayerNorm
         sr_ratios = [8, 4, 2, 1]
 
-        # ---- 编码器 / ---- Encoder (Conv stages) ----
         self.conv1 = DoubleConv(in_channels, embed_dims[0])
         self.pool1 = nn.MaxPool2d(2)
         self.conv2 = DoubleConv(embed_dims[0], embed_dims[1])
@@ -292,7 +280,6 @@ class _RollingUNetBase(nn.Module):
         self.pool3 = nn.MaxPool2d(2)
         self.pool4 = nn.MaxPool2d(2)
 
-        # ---- 编码器 / ---- Encoder / Bottleneck (Lo2 stages) ----
         self.FIBlock1 = Feature_Incentive_Block(
             img_size=img_size // 4, patch_size=3, stride=1,
             in_chans=embed_dims[2], embed_dim=embed_dims[3])
@@ -321,7 +308,6 @@ class _RollingUNetBase(nn.Module):
         self.norm2 = norm_layer(embed_dims[4])
         self.norm3 = norm_layer(embed_dims[3])
 
-        # ---- 解码器 / ---- Decoder ----
         self.FIBlock4 = nn.Conv2d(embed_dims[3], embed_dims[2], 3, stride=1, padding=1)
         self.dbn4 = nn.BatchNorm2d(embed_dims[2])
         self.decoder3 = D_DoubleConv(embed_dims[2], embed_dims[1])
@@ -340,7 +326,6 @@ class _RollingUNetBase(nn.Module):
     def forward(self, x):
         B = x.shape[0]
 
-        # ---- Conv 编码器 / ---- Conv Encoder ----
         out = self.conv1(x)
         t1 = out
         out = self.pool1(out)
@@ -351,7 +336,6 @@ class _RollingUNetBase(nn.Module):
         t3 = out
         out = self.pool3(out)
 
-        # ---- Lo2 编码器 / ---- Lo2 Encoder Stage 4 ----
         out, H, W = self.FIBlock1(out)
         for blk in self.block1:
             out = blk(out, H, W)
@@ -360,7 +344,6 @@ class _RollingUNetBase(nn.Module):
         t4 = out
         out = self.pool4(out)
 
-        # ---- 瓶颈层 / ---- Bottleneck ----
         out, H, W = self.FIBlock2(out)
         for blk in self.block2:
             out = blk(out, H, W)
@@ -371,7 +354,6 @@ class _RollingUNetBase(nn.Module):
         out = out.reshape(B, H, W, -1).permute(0, 3, 1, 2).contiguous()
         out = F.interpolate(out, scale_factor=(2, 2), mode='bilinear')
 
-        # ---- Lo2 解码器 / ---- Lo2 Decoder Stage 4 ----
         out = torch.add(out, t4)
         out = out.flatten(2).transpose(1, 2)
         for blk in self.block3:
@@ -382,7 +364,6 @@ class _RollingUNetBase(nn.Module):
             F.relu(self.dbn4(self.FIBlock4(out))),
             scale_factor=(2, 2), mode='bilinear')
 
-        # ---- Conv 解码器 / ---- Conv Decoder ----
         ds_collect = self.training and self.deep_supervision
         intermediates = []
 
@@ -415,9 +396,6 @@ class _RollingUNetBase(nn.Module):
         return deep, features, out
 
 
-# ---------------------------------------------------------------------------
-# Concrete 大小 variants ( matching original repo exactly ) / Concrete size variants (matching original repo exactly)
-# ---------------------------------------------------------------------------
 
 class RollingUNet(_RollingUNetBase):
     """Rolling-UNet-S (Small): embed_dims=[16,32,64,128,256], final=8."""

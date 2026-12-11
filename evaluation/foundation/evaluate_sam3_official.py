@@ -389,7 +389,6 @@ def main() -> None:
     model, processor, load_info = build_model_and_processor(args)
     parameter_count = int(sum(parameter.numel() for parameter in model.parameters()))
 
-    # Untimed warm-up on the first selected sample.
     first_image = pairs_by_split[args.splits[0]][0][0]
     with Image.open(first_image) as handle:
         warm_image = handle.convert("RGB")

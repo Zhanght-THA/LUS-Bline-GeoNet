@@ -53,9 +53,6 @@ from lusbench.preprocessing import (
 )
 
 
-# =============================================================================
-# USER SETTINGS: edit here, no command-line arguments are required
-# =============================================================================
 from lusbench.paths import EXTERNAL
 PROJECT_ROOT = EXTERNAL / "april_medseg"
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -65,40 +62,28 @@ OUTPUT_ROOT = PROJECT_ROOT / "output" / "binary_size512_benchmark"
 GPU_ID = 0
 RUN_MODE = "formal"
 MODELS_TO_RUN = [
-    # "unet",             # same-protocol control baseline
-    # "aau_net",          # ultrasound-oriented attention CNN
-    # "mednext",          # modern ConvNeXt-style medical CNN
-    # "pvtb2_emcad",      # hierarchical Transformer + EMCAD
-    # "rolling_unet",     # MLP/token-mixing family
     "mednext",
-    # "u_rwkv",         # optional; requires a working CUDA/NVCC toolchain for 512
 ]
 
 IMAGE_SIZE = 512
-NUM_CLASSES = 2  # 0 background, 1 foreground
-IN_CHANNELS = 3  # grayscale is replicated to three channels
-PRETRAINED = False  # fair architecture comparison: train every model from scratch
+NUM_CLASSES = 2
+IN_CHANNELS = 3
+PRETRAINED = False
 SEED = secrets.randbits(31)
 DETERMINISTIC = False
 USE_AMP = True
-NUM_WORKERS = 4  # set 0 if Windows multiprocessing causes problems
+NUM_WORKERS = 4
 PIN_MEMORY = True
 
-# Fair training objective for all architectures.
 CE_WEIGHT = 0.40
 DICE_WEIGHT = 0.60
 FOREGROUND_CE_WEIGHT = 5.0
 GRAD_CLIP_NORM = 1.0
 
-# Image-level sampling. When both positive and negative images exist, each
-# epoch samples approximately this fraction of positive images.
 BALANCE_POSITIVE_IMAGES = False
 TARGET_POSITIVE_IMAGE_FRACTION = 0.50
 
-# Input scaling is fixed [0,1], never per-image min-max normalization.  CNN
-# routes use the fixed LUS-domain statistics; other families remain unchanged.
 
-# Lung-ultrasound-safe augmentation. No vertical flip / 90-degree rotation.
 AUG_HORIZONTAL_FLIP_P = 0.50
 AUG_AFFINE_P = 0.35
 AUG_MAX_ROTATE_DEG = 8.0
@@ -112,16 +97,13 @@ AUG_NOISE_P = 0.15
 AUG_NOISE_STD = 0.02
 AUG_BLUR_P = 0.10
 
-# Validation/checkpoint policy.
 FIXED_VALIDATION_THRESHOLD = 0.50
 CHECKPOINT_SELECTION_METRIC = "dice_all"
 EARLY_STOPPING_MIN_DELTA = 1e-4
 
-# Resume/overwrite behavior.
 RESUME_FROM_LAST = True
 SKIP_COMPLETED_MODELS = True
 FAIL_FAST = False
-# Formal training traverses the full training set once per epoch.
 RUN_PRESETS = {
     "formal": {
         "epochs": 600,
@@ -134,8 +116,6 @@ RUN_PRESETS = {
     },
 }
 
-# Architecture-specific memory settings. All enabled defaults use an effective
-# batch size of 4 through gradient accumulation.
 MODEL_SPECS = {
     "unet": {
         "architecture": "unet",
@@ -201,9 +181,6 @@ MODEL_SPECS = {
 }
 
 
-# =============================================================================
-# Utilities
-# =============================================================================
 def seed_everything(seed: int) -> None:
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
@@ -294,9 +271,6 @@ def dependency_preflight(model_name: str) -> None:
             )
 
 
-# =============================================================================
-# Dataset and augmentation
-# =============================================================================
 class ConsolidationDataset(Dataset):
     """Explicit split dataset; every file in the chosen split is used once."""
 
@@ -502,9 +476,6 @@ def build_train_sampler(dataset: ConsolidationDataset, output_root: Path, sample
     )
 
 
-# =============================================================================
-# Loss and metrics
-# =============================================================================
 class ForegroundDiceLoss(nn.Module):
     def __init__(self, smooth: float = 1.0) -> None:
         super().__init__()
@@ -644,9 +615,6 @@ class MetricAccumulator:
         }
 
 
-# =============================================================================
-# Model, optimization, and training
-# =============================================================================
 def build_april_model(model_name: str) -> Tuple[nn.Module, Dict[str, object]]:
     dependency_preflight(model_name)
     if model_name not in MODEL_SPECS:
@@ -655,10 +623,6 @@ def build_april_model(model_name: str) -> Tuple[nn.Module, Dict[str, object]]:
 
     from medseg.model_builder import build_model
 
-    # The uploaded APRIL-MedSeg snapshot contains pvtb2_emcad_model.py and a
-    # YAML config, but omits this architecture from networks._SPECIAL_ARCHS.
-    # Register it at runtime so the benchmark can use the intended complete
-    # architecture without editing the upstream package.
     if model_name == "pvtb2_emcad":
         from medseg.models import networks
         from medseg.models.networks.transformer.pvtb2_emcad_model import PVTB2EMCAD
@@ -1033,7 +997,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
             model_name,
             model_cfg,
         )
-        # Add convenience metadata not required for loading.
         try:
             ckpt = torch.load(last_path, map_location="cpu", weights_only=True)
             ckpt["best_epoch"] = best_epoch
@@ -1075,7 +1038,6 @@ def train_and_evaluate_one(model_name: str, device: torch.device, preset: Dict[s
             break
 
     if not best_path.exists():
-        # This can happen only if validation produced NaN in an unusual dataset.
         shutil.copy2(last_path, best_path)
     load_checkpoint(best_path, model, device)
 

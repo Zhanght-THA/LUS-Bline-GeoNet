@@ -457,7 +457,6 @@ class SAM3FixedFullBox(nn.Module):
             trunk_outputs = self.vision_trunk(images)
             trunk_feature = trunk_outputs[-1]
             features = [neck(trunk_feature) for neck in self.interactive_neck]
-            # Official SAM3VLBackbone uses scalp=1.
             features = features[:-1]
         if len(features) != 3:
             raise RuntimeError(
@@ -1315,7 +1314,6 @@ def main() -> None:
 
     if not best_path.is_file():
         raise RuntimeError("Training ended without best_model.pth")
-    # B-line: stop after validation-selected training, never auto-evaluate test.
     (output_dir / "training_ready.json").write_text(json.dumps({
         "training_complete": True, "test_evaluation_performed": False,
         "best_checkpoint": str(best_path), "last_checkpoint": str(last_path),

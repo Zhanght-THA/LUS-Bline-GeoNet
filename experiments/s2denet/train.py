@@ -366,10 +366,6 @@ def boundary_target(mask: torch.Tensor) -> torch.Tensor:
 
 
 def probability_bce(probability: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
-    # S2DENet returns sigmoid probabilities rather than logits. PyTorch blocks
-    # BCELoss inside autocast even if its inputs are manually cast to float32,
-    # so the BCE operation itself must run in a nested autocast-disabled block.
-    # Gradients still propagate through the FP32 cast to the AMP model forward.
     with torch.autocast(device_type=probability.device.type, enabled=False):
         probability_fp32 = probability.float().clamp(1e-6, 1.0 - 1e-6)
         target_fp32 = target.float()
@@ -756,7 +752,6 @@ def evaluate_split(
     if len(pair_by_name) != len(pairs):
         raise RuntimeError(f"Duplicate basenames detected in {split}")
 
-    # Warm up kernels; this pass is intentionally excluded from timing.
     first_images, _, _ = next(iter(loader))
     first_images = first_images[:1].to(device, non_blocking=True)
     with torch.autocast(device_type=device.type, dtype=amp_dtype, enabled=amp_enabled):
@@ -960,7 +955,6 @@ def main() -> None:
     write_json(output_dir / "training_settings.json", settings)
     log(json.dumps(settings, indent=2, ensure_ascii=False))
 
-    # A real-size forward and loss check catches clone/API/CUDA problems before epoch 1.
     images, targets, _ = next(iter(loaders[selected_splits[0]]))
     images, targets = images[:1].to(device), targets[:1].to(device)
     model.eval()
@@ -1016,7 +1010,6 @@ def main() -> None:
     scheduler = make_scheduler(
         optimizer, args.epochs, args.warmup_epochs, args.min_lr_ratio
     )
-    # BF16 does not need loss scaling. Keep the common scaler call path disabled.
     scaler = torch.cuda.amp.GradScaler(enabled=False)
 
     start_epoch, best_dice, bad_epochs = 1, -math.inf, 0
@@ -1100,7 +1093,6 @@ def main() -> None:
         f"val_mean_dice={best_checkpoint['best_val_mean_dice']:.6f}"
     )
 
-    # Evaluation loaders never shuffle or augment and may use the full effective batch.
     eval_loaders = {
         split: make_loader(
             pairs[split], args.size, False, effective_batch,
