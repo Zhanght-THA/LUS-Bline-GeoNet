@@ -8,7 +8,7 @@ from mmseg.models import build_segmentor
 
 
 class USFMModel(nn.Module):
-    def __init__(self, num_classes=3):
+    def __init__(self, num_classes=2):
         super().__init__()
         config = dict(type='EncoderDecoder', pretrained=None,
             backbone=dict(type='HVITBackbone4Seg', img_size=224, patch_size=16,

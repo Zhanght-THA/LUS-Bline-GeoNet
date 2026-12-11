@@ -203,7 +203,7 @@ def command_for(spec, size, checkpoint, repo, data_root, weights_root,
         return base + [str(repo / "experiments/usfm/evaluate_zeroshot.py"),
             "--checkpoint", str(checkpoint), "--sizes", str(size),
             "--data-root-512", str(data512), "--data-root-224", str(data224),
-            "--output-root", str(output_root / "Transformer" / "USFM"),
+            "--foreground-channel", "1", "--output-root", str(output_root / "Transformer" / "USFM"),
             "--split", "test", "--device", f"cuda:{gpu}", "--skip-count-check"]
     if spec.backend.startswith("resnet_"):
         evaluator_model = "fpn_resnet34" if spec.backend.endswith("fpn") else "deeplabv3plus_resnet34"

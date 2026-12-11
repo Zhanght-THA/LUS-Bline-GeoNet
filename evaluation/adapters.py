@@ -68,9 +68,11 @@ class Adapter:
             m=native.import_official_model(EXTERNAL/'S2DENet')(in_channels=8,num_class=1,return_edge=True)
             self.kind='probability'
         elif n=='usfm':
-            sys.path.insert(0,str(EXTERNAL/'USFM'))
+            sys.path[:0]=[str(EXTERNAL/'USFM'),str(EXTERNAL/'USFM/useful_modules/mmsegmentation')]
             native=importlib.import_module('evaluation.usfm_native')
-            m=native.USFMModel(num_classes=3);self.size=224
+            state=next((c[k] for k in ("model_state_dict","model_state","state_dict","model") if k in c),c)
+            classes=state["mmseg_model.decode_head.conv_seg.weight"].shape[0]
+            m=native.USFMModel(num_classes=classes);self.size=224
         elif n in ['sam2','medsam','samus','sam3']:
             native=importlib.import_module('evaluation.'+n+'_native');self.kind='sigmoid'
             if n=='samus':
@@ -140,4 +142,5 @@ class Adapter:
                 p=result_foreground_probability(y,(512,512));return p>.5,p
             native=module('yolo_native',ER/'experiments/yolo/train_family.py')
             return native.instance_prediction_and_score_map(y,512,self.job['instance_conf'])
-        p=y.cpu().numpy();return p>.5,p
+        p=y.cpu().numpy()
+        return (p>=.5 if self.name=="usfm" else p>.5),p
