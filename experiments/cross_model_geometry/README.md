@@ -41,7 +41,6 @@ checkpoint = torch.load("best.pth", map_location="cpu", weights_only=True)
 config = checkpoint["config"]
 model = build_model(config["model"])
 model.load_state_dict(checkpoint["model"], strict=True)
-model.alpha = config["C"]
 model.eval()
 with torch.inference_mode():
     prediction = model(image)["logits"].float().sigmoid() > 0.5

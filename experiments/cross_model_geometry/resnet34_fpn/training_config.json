@@ -15,7 +15,6 @@
   "initialization": "random scratch; no probe/model checkpoint warm-start",
   "A": 0.5,
   "B": 0.25,
-  "C": 1.0,
   "lambda_cons": 0.0,
   "batch": 32,
   "batch_size": 32,

@@ -20,7 +20,7 @@ from torch.utils.data import DataLoader
 
 HERE = Path(__file__).resolve().parent
 COEFFICIENTS = json.loads((HERE / "training_config.json").read_text(encoding="utf-8"))
-A, B, C = (COEFFICIENTS[key] for key in ("A", "B", "C"))
+A, B = COEFFICIENTS["A"], COEFFICIENTS["B"]
 
 
 def atomic_json(path, value):
@@ -137,7 +137,6 @@ def package_versions():
 def make_model_optimizer(model_name):
     from models import build_model
     model = build_model(model_name).cuda()
-    model.alpha = C
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.LambdaLR(
         optimizer, lambda epoch: min(1., (epoch + 1) / 10) *
@@ -336,7 +335,7 @@ def train(args):
                   seed=seed, initialization='random scratch; no probe/model checkpoint warm-start',
                   experiment=f'vm_unet_geometry_seed{seed}',
                   geometry_aux_schedule=COEFFICIENTS['geometry_aux_schedule'],
-                  geometry_parameter_coefficient=0.5, A=A, B=B, C=C, lambda_cons=0., batch=args.batch_size, batch_size=args.batch_size,
+                  geometry_parameter_coefficient=0.5, A=A, B=B, lambda_cons=0., batch=args.batch_size, batch_size=args.batch_size,
                   gradient_accumulation=1, validation_batch=4, lr=1e-4, weight_decay=1e-4,
                   warmup=10, max_epochs=600, patience=10, precision='BF16 forward; FP32 geometry/loss',
                   threshold='>0.5', selection='maximum validation image-mean Dice', queries=16,

@@ -15,7 +15,7 @@ def ribbon(params,size=128):
   return torch.sigmoid(along/tau)*torch.sigmoid((length[...,None,None]-along)/tau)*torch.sigmoid((across+width)/tau)*torch.sigmoid((width-across)/tau)
 class RibbonNet(nn.Module):
  def __init__(self,queries=16):
-  super().__init__();self.queries=queries;self.alpha=1.0
+  super().__init__();self.queries=queries
   self.enc=nn.ModuleList([Block(1,32),Block(32,64),Block(64,128),Block(128,256)]);self.dec=nn.ModuleList([Block(384,128),Block(192,64),Block(96,32)])
   self.pixel=nn.Conv2d(32,1,1);self.query=nn.Parameter(torch.randn(queries,256)*.02);self.position=nn.Conv2d(2,256,1)
   self.cross=nn.MultiheadAttention(256,4,batch_first=True);self.self_attn=nn.MultiheadAttention(256,4,batch_first=True);self.norm=nn.LayerNorm(256);self.ff=nn.Sequential(nn.Linear(256,512),nn.GELU(),nn.Linear(512,256));self.shape=nn.Linear(256,6);self.object=nn.Linear(256,1)
@@ -31,7 +31,7 @@ class RibbonNet(nn.Module):
   z=self.shape(q).float();y0=.95*z[...,1].sigmoid();y1=y0+(1-y0)*(.01+.99*z[...,3].sigmoid());params=torch.cat([torch.stack([z[...,0].sigmoid(),y0,z[...,2].sigmoid(),y1],-1),.002+.498*z[...,4:].sigmoid()],-1);obj=self.object(q).squeeze(-1).float()
   masks=ribbon(params);shape=1-(1-masks*obj.sigmoid()[...,None,None]).prod(1,keepdim=True)
   for layer,skip in zip(self.dec,f[-2::-1]):x=layer(torch.cat([F.interpolate(x,size=skip.shape[-2:],mode='bilinear',align_corners=False),skip],1))
-  pixel=self.pixel(x);shape=F.interpolate(shape,size=image.shape[-2:],mode='bilinear',align_corners=False);final=pixel+self.alpha*self.refine(torch.cat([x,pixel.sigmoid(),shape.to(x.dtype)],1))
+  pixel=self.pixel(x);shape=F.interpolate(shape,size=image.shape[-2:],mode='bilinear',align_corners=False);final=pixel+self.refine(torch.cat([x,pixel.sigmoid(),shape.to(x.dtype)],1))
   return dict(logits=final,pixel=pixel,params=params,objects=obj,geometry=shape)
 def segmentation(logits,target,A=1.):
  p=logits.float().sigmoid();return A*F.binary_cross_entropy_with_logits(logits.float(),target)+(1-(2*(p*target).sum((1,2,3))+1)/((p+target).sum((1,2,3))+1)).mean()

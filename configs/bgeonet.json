@@ -1,7 +1,6 @@
 {
   "A": 0.5,
   "B": 0.25,
-  "C": 1,
   "queries": 16,
   "seed": "random",
   "learning_rate": 0.0001,

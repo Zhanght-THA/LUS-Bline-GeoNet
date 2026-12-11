@@ -107,7 +107,6 @@ class GeometryAdapter(GeometryBase):
         self.backbone, decoder_channels = _build_native(name)
         self.deep_adapter = nn.Conv2d(512, 256, 1)
         self.feature_adapter = nn.Conv2d(decoder_channels, 32, 1)
-        self.alpha = 1.0
         self.last_feature_shapes: Dict[str, tuple] = {}
         mean = PREPROCESSING[name]["mean"]
         std = PREPROCESSING[name]["std"]
@@ -214,7 +213,7 @@ class GeometryAdapter(GeometryBase):
         residual = self.refine(torch.cat([
             features, pixel.sigmoid().to(features.dtype), shape.to(features.dtype),
         ], 1))
-        final = pixel + self.alpha * residual
+        final = pixel + residual
         return dict(logits=final, pixel=pixel, params=params, objects=obj, geometry=shape)
 
 

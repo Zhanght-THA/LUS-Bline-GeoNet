@@ -21,7 +21,6 @@
   "geometry_aux_schedule": "0.25 * min(1, epoch/10); pixel auxiliary stays 0.125",
   "A": 0.5,
   "B": 0.25,
-  "C": 1.0,
   "lambda_cons": 0.0,
   "batch": 16,
   "batch_size": 16,

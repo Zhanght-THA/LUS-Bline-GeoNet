@@ -135,7 +135,6 @@ def package_versions():
 def make_model_optimizer(model_name):
     from models import build_model
     model = build_model(model_name).cuda()
-    model.alpha = 1.0
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.LambdaLR(
         optimizer, lambda epoch: min(1., (epoch + 1) / 10) *
@@ -324,7 +323,7 @@ def train(args):
                   metadata=str(Path(args.metadata).resolve()), metadata_sha256=sha256(args.metadata),
                   data_fingerprint=fingerprint, source_sha256=source_hashes(), packages=package_versions(),
                   seed=seed, initialization='random scratch; no probe/model checkpoint warm-start',
-                  A=.5, B=.25, C=1., lambda_cons=0., batch=args.batch_size, batch_size=args.batch_size,
+                  A=.5, B=.25, lambda_cons=0., batch=args.batch_size, batch_size=args.batch_size,
                   gradient_accumulation=1, validation_batch=4, lr=1e-4, weight_decay=1e-4,
                   warmup=10, max_epochs=600, patience=10, precision='BF16 forward; FP32 geometry/loss',
                   threshold='>0.5', selection='maximum validation image-mean Dice', queries=16,

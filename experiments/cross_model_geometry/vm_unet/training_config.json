@@ -17,7 +17,6 @@
   "geometry_parameter_coefficient": 0.5,
   "A": 0.3333333333333333,
   "B": 0.3333333333333333,
-  "C": 1.0,
   "lambda_cons": 0.0,
   "batch": 16,
   "batch_size": 16,

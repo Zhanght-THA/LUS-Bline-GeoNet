@@ -18,7 +18,6 @@ class GeometryAdapter(GeometryBase):
         self.backbone=S2DENet(in_channels=8,num_class=1,return_edge=True)
         self.deep_adapter=nn.Conv2d(128,256,1)
         self.feature_adapter=nn.Conv2d(8,32,1)
-        self.alpha=1.
         self.last_feature_shapes={}
         self.register_buffer('input_mean',torch.tensor(.100638).reshape(1,1,1,1),persistent=False)
         self.register_buffer('input_std',torch.tensor(.145868).reshape(1,1,1,1),persistent=False)
@@ -73,7 +72,7 @@ class GeometryAdapter(GeometryBase):
         residual = self.refine(torch.cat([
             features, pixel.sigmoid().to(features.dtype), shape.to(features.dtype),
         ], 1))
-        final = pixel + self.alpha * residual
+        final = pixel + residual
         return dict(logits=final, pixel=pixel, params=params, objects=obj, geometry=shape, native_edge=edge.float(), native_probability=native_probability.float())
 
 

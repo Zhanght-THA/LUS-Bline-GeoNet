@@ -64,7 +64,6 @@ def main():
                              shuffle=s == 'train', num_workers=args.workers,
                              collate_fn=collate, pin_memory=True) for s, d in datasets.items()}
     model = BGeoNet(config['queries']).cuda()
-    model.alpha = float(config['C'])
     optimizer = torch.optim.AdamW(model.parameters(), lr=config['learning_rate'], weight_decay=config['weight_decay'])
     warmup, maximum = config['warmup_epochs'], config['max_epochs']
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda e:

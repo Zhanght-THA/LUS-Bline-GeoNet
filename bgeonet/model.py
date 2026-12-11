@@ -25,5 +25,5 @@ class BGeoNet(GeometryBase):
   memory=(F.adaptive_avg_pool2d(x,(16,16))+self.position(pos)).flatten(2).transpose(1,2);q=self.query[None].expand(b,-1,-1);q=q+self.cross(q,memory,memory,need_weights=False)[0];q=q+self.self_attn(q,q,q,need_weights=False)[0];q=q+self.ff(self.norm(q))
   z=self.shape(q).float();y0=.95*z[...,1].sigmoid();y1=y0+(1-y0)*(.01+.99*z[...,3].sigmoid());params=torch.cat([torch.stack([z[...,0].sigmoid(),y0,z[...,2].sigmoid(),y1],-1),.002+.498*z[...,4:].sigmoid()],-1);obj=self.object(q).squeeze(-1).float()
   masks=self.raster(params);shape=1-(1-masks*obj.sigmoid()[...,None,None]).prod(1,keepdim=True)
-  x=self.feature_adapter(features);shape=F.interpolate(shape,size=image.shape[-2:],mode='bilinear',align_corners=False);final=pixel+self.alpha*self.refine(torch.cat([x,pixel.sigmoid(),shape.to(x.dtype)],1))
+  x=self.feature_adapter(features);shape=F.interpolate(shape,size=image.shape[-2:],mode='bilinear',align_corners=False);final=pixel+self.refine(torch.cat([x,pixel.sigmoid(),shape.to(x.dtype)],1))
   return dict(logits=final,pixel=pixel,params=params,objects=obj,geometry=shape)

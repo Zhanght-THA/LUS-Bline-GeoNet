@@ -8,7 +8,6 @@ class Runtime:
         checkpoint = torch.load(checkpoint, map_location='cpu', weights_only=True)
         self.model = BGeoNet()
         self.model.load_state_dict(checkpoint.get('model', checkpoint), strict=True)
-        self.model.alpha = float(checkpoint.get('config', {}).get('C', 1.0))
         self.model.eval().cuda().to(memory_format=torch.channels_last)
         torch.backends.cudnn.benchmark = True
         self.graph = None
