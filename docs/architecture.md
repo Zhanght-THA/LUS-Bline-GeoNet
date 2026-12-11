@@ -1,46 +1,40 @@
-# Architecture and learning objective
+# B-GeoNet architecture and training objective
 
-## Pixel and geometry pathways
+## Dense prediction and geometric queries
 
-B-GeoNet takes a one-channel image scaled to [0,1]. Rolling-UNet-S produces pixel logits, eight-channel full-resolution features and a 256-channel semantic representation. An adaptive 16 × 16 pooling grid with learned projection of Cartesian coordinates supplies the geometry decoder's memory.
+Rolling-UNet-S encodes a grayscale ultrasound frame into 256-channel features. Its decoder predicts pixel logits $Z_{\mathrm{pix}}$ and an eight-channel feature map, which an adapter projects to 32 channels for refinement. The backbone has 1.78 million parameters and B-GeoNet has 2.60 million.
 
-Sixteen learnable 256-dimensional queries pass through four-head cross-attention, four-head self-attention and a 256 → 512 → 256 feed-forward block. Linear heads predict six geometry variables and one confidence logit per query:
+Sixteen learnable queries attend to the encoder features. Each query predicts a B-line presence score $s_k$ and six geometric parameters:
 
-\[
-\theta_q=(x_s,y_s,x_e,y_e,w_s,w_e),\qquad o_q\in\mathbb{R}.
-\]
+$$
+\mathbf z_k=(x_{k,0},y_{k,0},x_{k,1},y_{k,1},w_{k,0},w_{k,1}).
+$$
 
-Endpoints are ordered vertically. The width interpolates linearly along the segment and is measured perpendicular to its axis. The FP32 rasterizer uses four sigmoid factors for the two endpoint and two side constraints on a 128 × 128 grid. Query masks are combined as
+The first two coordinate pairs locate the endpoints of the strip axis. The two widths are measured perpendicular to the axis at those endpoints. Linear interpolation between the widths lets each strip widen or narrow along its length.
 
-\[
-G=1-\prod_q(1-\sigma(o_q)R(\theta_q)).
-\]
+## Differentiable rendering and refinement
 
-Full-resolution features are projected from 8 to 32 channels. The pixel probability and resized geometry union form a 34-channel tensor. A residual block with two 3 × 3 convolutions, GroupNorm and GELU, followed by a 1 × 1 output projection, produces a correction to the pixel logits:
+Sigmoid functions soften the two ends and lateral edges of each strip, producing a mask $R_k$ with boundary softness controlled by a fixed parameter $\tau$. The presence scores weight the strips in the geometric prior:
 
-\[
-Z=Z_{\rm pixel}+C\,F([H,\sigma(Z_{\rm pixel}),G]).
-\]
+$$
+G(x)=1-\prod_{k=1}^{16}\bigl[1-s_k R_k(x)\bigr].
+$$
 
-The released configuration uses C = 1. The fusion output projection is initialized to zero. Final segmentation is `sigmoid(Z) > 0.5`.
+After resizing $G$ to the output resolution, the refinement block concatenates the projected decoder features $F$, the pixel probabilities, and the prior. It predicts a correction to the pixel logits:
 
-## Geometry supervision
+$$
+Z=Z_{\mathrm{pix}}+r_\theta\bigl([F,\sigma(Z_{\mathrm{pix}}),G]\bigr).
+$$
 
-The original binary mask supervises pixel segmentation. Connected components additionally provide geometric targets: a PCA axis defines endpoints, and a least-squares fit over eight cross-sections estimates endpoint widths. Geometric acceptance checks include size, direction, elongation and fitted-mask IoU ≥ 0.65. An image remains in training even when its components do not provide accepted geometric targets.
+The final B-line probability map is $\sigma(Z)$.
 
-Hungarian matching associates predictions with accepted instances. Its cost is twice the mean endpoint L1 distance, plus width L1 distance, plus soft instance Dice loss, minus 0.25 times object confidence. Matched masks are supervised at 64 × 64 resolution. All query confidences are supervised for fully reliable images; otherwise only matched queries receive objectness supervision.
+## Training objective
 
-## Loss
+$$
+\mathcal L=\mathcal L_{\mathrm{Dice}}+\alpha\mathcal L_{\mathrm{BCE}}+\beta\mathcal L_{\mathrm{aux}},\qquad \alpha=0.5,\quad \beta=0.25.
+$$
 
-For either final or pixel logits, segmentation loss is A times binary cross-entropy plus soft Dice loss. The joint objective is
-
-\[
-\mathcal L=\mathcal L_{\rm final}
-+B(0.5\mathcal L_{\rm pixel}+0.3\mathcal L_{\rm instance}
-+0.2\mathcal L_{\rm geometry}+0.1\mathcal L_{\rm object}).
-\]
-
-Geometry loss is endpoint Smooth L1 plus width Smooth L1 plus 0.25 times cosine direction loss. Objectness uses binary cross-entropy with logits. The released configuration uses **A = 0.5, B = 0.25**.
+Dice loss and binary cross-entropy supervise the final mask. Auxiliary supervision covers the pixel branch, agreement between rendered strips and target masks, regression of geometric parameters, and B-line presence. Queries are matched to target regions, and target-reliability indicators determine which geometric targets contribute to supervision.
 
 Training uses AdamW, learning rate and weight decay 1e-4, ten warmup epochs, cosine scheduling, batch 32, BF16, a randomly drawn training seed, and gradient clipping at norm 1. The highest image-mean validation Dice selects the checkpoint; patience is ten epochs, with a maximum of 600 epochs. Horizontal image, mask and geometry flips provide augmentation.
 
