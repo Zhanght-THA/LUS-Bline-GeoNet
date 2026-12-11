@@ -16,9 +16,10 @@ flowchart LR
 
 ## Dataset and weights
 
-The clinical dataset contains 34,221 physician-annotated frames from 252 patients. The patient-disjoint training, validation and test sets contain 27,814, 3,691 and 2,716 frames from 202, 25 and 25 patients, respectively.The dataset is available at https://doi.org/10.5281/zenodo.24370395.
+The clinical dataset contains 34,221 physician-annotated frames from 252 patients. The patient-disjoint training, validation and test sets contain 27,814, 3,691 and 2,716 frames from 202, 25 and 25 patients, respectively. [Dataset DOI](https://doi.org/10.5281/zenodo.24370395).
 
-The [weight collection](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/tree/main) contains 40 models. The training setting can be seen at /configs/Model_Configuration.csv
+The [weight collection](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/tree/main) contains 40 models. Training settings are listed in [configs/Model_Configuration.csv](configs/Model_Configuration.csv).
+
 ## Training and evaluation
 
 Run from the repository root using Python 3.11 and CUDA. Place the dataset under `data/Size_512/{train,val,test}/{images,masks}` with matching PNG filenames. Train B-GeoNet or evaluate its published weights:

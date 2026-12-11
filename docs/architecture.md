@@ -36,7 +36,7 @@ $$
 
 Dice loss and binary cross-entropy supervise the final mask. Auxiliary supervision covers the pixel branch, agreement between rendered strips and target masks, regression of geometric parameters, and B-line presence. Queries are matched to target regions, and target-reliability indicators determine which geometric targets contribute to supervision.
 
-Training uses AdamW, learning rate and weight decay 1e-4, ten warmup epochs, cosine scheduling, batch 32, BF16, a randomly drawn training seed, and gradient clipping at norm 1. The highest image-mean validation Dice selects the checkpoint; patience is ten epochs, with a maximum of 600 epochs. Horizontal image, mask and geometry flips provide augmentation.
+Training uses AdamW, learning rate and weight decay 1e-4, ten warmup epochs, cosine scheduling, batch 32, BF16, a randomly drawn training seed, and gradient clipping at norm 1. The highest image-mean validation Dice selects the checkpoint; patience is ten epochs, with a maximum of 600 epochs. During augmentation, the same horizontal flip is applied to the image, mask and geometric targets.
 
 ## Inference implementation
 

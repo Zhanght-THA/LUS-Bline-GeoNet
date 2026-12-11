@@ -8,6 +8,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from lusbench.paths import EXTERNAL
+
+APRIL = EXTERNAL / "april_medseg"
 DATA = "data/Size_512"
 MONAI = ("monai_unet", "monai_vnet", "monai_attention_unet", "monai_unetplusplus")
 GEOMETRY = {
@@ -25,8 +29,7 @@ def train_baseline(model, source, output):
     module = source[:-3].replace("/", ".")
     if "/april/" in source or "/mamba/" in source:
         os.chdir(ROOT)
-        sys.path.insert(0, str(ROOT))
-        sys.path.insert(0, str(ROOT / "third_party/april_medseg"))
+        sys.path.insert(0, str(APRIL))
         trainer = importlib.import_module(module)
         trainer.MODELS_TO_RUN = [model]
         if source.endswith("train_general.py"):
@@ -39,19 +42,23 @@ def train_baseline(model, source, output):
         trainer.main()
         return
     if model in ("rwkv_unet", "u_rwkv"):
-        run("-m", module, "--april-root", "third_party/april_medseg", "--models", model,
+        run("-m", module, "--april-root", str(APRIL), "--models", model,
             "--data-root", DATA, "--output-dir", output)
     elif "/foundation/" in source:
         sources = {"sam3": "sam3", "medsam": "MedSAM", "samus": "SAMUS"}
-        extra = (["--" + model + "-source-dir", "third_party/" + sources[model]]
+        extra = (["--" + model + "-source-dir", str(EXTERNAL / sources[model])]
                  if model in sources else [])
+        initial_weights = {"medsam": "medsam_vit_b.pth", "sam3": "sam3.pt"}
+        if model in initial_weights:
+            extra.extend(["--checkpoint", str(EXTERNAL / "weights" / initial_weights[model])])
         run("-m", module, "--data-root", DATA, "--output-dir", output, *extra)
     elif "/yolo/" in source:
         extra = (["--batch-size", "2", "--effective-batch-size", "8", "--patience", "10",
                   "--weights", "pretrained/yolo11l-seg-native.pt"] if model == "yolo11l-seg" else [])
         run("-m", module, "--size", "512", "--model", model, "--data-root", DATA, *extra)
     elif model == "s2denet":
-        run("-m", module, "--size", "512", "--data-root", DATA, "--output-root", output)
+        run("-m", module, "--size", "512", "--data-root", DATA, "--output-root", output,
+            "--repo-root", str(EXTERNAL / "S2DENet"))
     else:
         run("-m", module)
 
@@ -65,7 +72,7 @@ def main():
     model = parser.parse_args().model
     output = "outputs/" + model
     if model in MONAI:
-        run("-m", "experiments.monai.train_512", "--april-root", "third_party/april_medseg",
+        run("-m", "experiments.monai.train_512", "--april-root", str(APRIL),
             "--data-root", DATA, "--output-dir", output, "--models", model, "--run-mode", "formal")
         return
     if model != "bgeonet" and model not in GEOMETRY:
