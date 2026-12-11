@@ -21,6 +21,12 @@ Set `BGEONET_THIRD_PARTY` to an external dependency directory (default: `third_p
 
 SAM2 is imported from the installed `sam2` package. SegFormer-B2 is constructed with depths [3,4,6,3], channels [64,128,320,512] and a 768-channel decode head. YOLO26 semantic models require an Ultralytics installation supporting that model family and the supplied probability-tap integration.
 
+## Model configurations
+
+[Model_Configuration.csv](../Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Configuration basis identifies recorded settings, released trainer defaults or checkpoint-only evidence. Empty fields are unverified or inapplicable. Random is the default seed policy for new training; recorded seeds refer to archived runs. Ultralytics nbs is its nominal batch setting.
+
+For the final YOLO11l-seg run, set micro-batch 2, nbs 8 and patience 10 when invoking the family trainer. USFM uses channel 1 of a joint three-class checkpoint.
+
 ## Models
 
 | Evaluation key | Family | Training source |
@@ -50,7 +56,7 @@ SAM2 is imported from the installed `sam2` package. SegFormer-B2 is constructed 
 | `medsam` | Foundation | [experiments/foundation/train_medsam_512.py](../experiments/foundation/train_medsam_512.py) |
 | `samus` | Foundation | [experiments/foundation/train_samus_512.py](../experiments/foundation/train_samus_512.py) |
 | `sam3` | Foundation | [experiments/foundation/sam3/train_interactive.py](../experiments/foundation/sam3/train_interactive.py) |
-| `usfm` | Foundation | [experiments/april/train_general.py](../experiments/april/train_general.py) |
+| `usfm` | Foundation | Evaluate the released joint three-class checkpoint using foreground channel 1. |
 | `yolo26s-sem` | Yolo | [experiments/yolo26s/train_512.py](../experiments/yolo26s/train_512.py) |
 | `yolo26m-sem` | Yolo | [experiments/yolo/train_family.py](../experiments/yolo/train_family.py) |
 | `yolo26l-sem` | Yolo | [experiments/yolo/train_family.py](../experiments/yolo/train_family.py) |

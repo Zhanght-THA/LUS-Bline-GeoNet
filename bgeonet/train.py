@@ -1,4 +1,5 @@
 """Train B-GeoNet with validation-selected checkpoints and full-state resume."""
+import secrets
 import argparse
 import json
 import math
@@ -47,6 +48,9 @@ def main():
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
     config.update(batch_size=args.batch_size, workers=args.workers, validation_batch=4)
+    checkpoint = torch.load(args.resume, map_location='cpu', weights_only=True) if args.resume else None
+    if config['seed'] == 'random':
+        config['seed'] = checkpoint['config']['seed'] if checkpoint else secrets.randbits(31)
     torch.set_num_threads(4)
     random.seed(config['seed']); np.random.seed(config['seed']); torch.manual_seed(config['seed'])
     torch.cuda.manual_seed_all(config['seed'])
@@ -67,7 +71,6 @@ def main():
         min(1., (e + 1) / warmup) * (.5 + .5 * math.cos(math.pi * max(0, e - warmup) / (maximum - warmup))))
     first, best, best_epoch = 1, -1., 0
     if args.resume:
-        checkpoint = torch.load(args.resume, map_location='cpu', weights_only=True)
         if checkpoint['config'] != config:
             raise ValueError('Resume configuration differs from the checkpoint')
         model.load_state_dict(checkpoint['model'], strict=True)

@@ -14,6 +14,7 @@ input.  Therefore no image information or learned adapter is added.
 
 from __future__ import annotations
 
+import secrets
 import argparse
 import gc
 import hashlib
@@ -508,7 +509,7 @@ def parse_args() -> argparse.Namespace:
         default="bf16",
     )
     parser.add_argument("--num-workers", type=int, default=4)
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=secrets.randbits(31))
     parser.add_argument(
         "--min-foreground-pixels",
         type=int,

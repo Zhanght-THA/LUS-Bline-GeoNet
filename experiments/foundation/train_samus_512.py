@@ -23,6 +23,7 @@ are trainable. Prompt and mask decoders remain frozen.
 
 from __future__ import annotations
 
+import secrets
 import argparse
 import csv
 import inspect
@@ -135,7 +136,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--bce-weight", type=float, default=1.0)
     parser.add_argument("--dice-weight", type=float, default=1.0)
     parser.add_argument("--no-augment", action="store_true")
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=secrets.randbits(31))
     parser.add_argument("--deterministic", action="store_true")
 
     # Smoke-test limits. Zero means the complete retained split.

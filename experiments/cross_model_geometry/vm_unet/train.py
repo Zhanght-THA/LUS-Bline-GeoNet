@@ -1,4 +1,5 @@
 """Geometry adaptation training with epoch checkpoints."""
+import secrets
 import argparse
 import gc
 import hashlib
@@ -49,11 +50,11 @@ def sha256(path):
     return result.hexdigest()
 
 
-def seed_everything():
-    random.seed(42)
-    np.random.seed(42)
-    torch.manual_seed(42)
-    torch.cuda.manual_seed_all(42)
+def seed_everything(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
     torch.set_num_threads(4)
     torch.backends.cudnn.benchmark = False
 
@@ -392,7 +393,8 @@ def train(args):
         raise RuntimeError('--resume requires a complete best.pth or last.pth')
     if args.mode == 'smoke' and args.resume:
         raise RuntimeError('Smoke uses an isolated fresh output')
-    seed_everything()
+    seed = json.loads((output / "config.json").read_text())["seed"] if args.resume else secrets.randbits(31)
+    seed_everything(seed)
     status(output, status='VERIFYING_TRAIN_VAL_DATA', model=args.model)
     metadata, datasets = dataset_metadata(args.root, args.metadata)
     fingerprint = data_fingerprint(args.root, datasets)
@@ -400,8 +402,8 @@ def train(args):
     config = dict(model=args.model, variant='geometry', mode=args.mode, root=str(Path(args.root).resolve()),
                   metadata=str(Path(args.metadata).resolve()), metadata_sha256=sha256(args.metadata),
                   data_fingerprint=fingerprint, source_sha256=source_hashes(), packages=package_versions(),
-                  seed=42, initialization='random scratch; no probe/model checkpoint warm-start',
-                  experiment='geom_C150_param050_seed42',
+                  seed=seed, initialization='random scratch; no probe/model checkpoint warm-start',
+                  experiment=f'geom_C150_param050_seed{seed}',
                   geometry_aux_schedule='0.5 * min(1, epoch/10); pixel auxiliary stays 0.25',
                   geometry_parameter_coefficient=0.5, A=.5, B=.5, C=1.5, lambda_cons=0., batch=args.batch_size, batch_size=args.batch_size,
                   gradient_accumulation=1, validation_batch=4, lr=1e-4, weight_decay=1e-4,

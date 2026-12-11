@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Final native Size-512 YOLO26s semantic benchmark training script.
 
-Protocol identity: epochs=600, patience=15, warmup=10, seed=42,
+Protocol identity: epochs=600, patience=15, warmup=10, random seed,
 batch=4, learning rate=1e-4, fixed semantic threshold=0.5, and every epoch
 ranked by native-512 validation mean per-image Dice.
 
@@ -10,6 +10,7 @@ This script has no positive oversampling or patch reconstruction.
 """
 from __future__ import annotations
 
+import secrets
 import gc
 import json
 import os
@@ -38,7 +39,7 @@ PATIENCE = 15
 LEARNING_RATE = 1e-4
 WEIGHT_DECAY = 1e-4
 WARMUP_EPOCHS = 10
-SEED = 42
+SEED = secrets.randbits(31)
 FOREGROUND_CLASS = 1
 REBUILD_CACHE = False
 HORIZONTAL_FLIP_PROB = 0.50

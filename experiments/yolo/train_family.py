@@ -27,6 +27,7 @@ is explicitly supplied.
 
 from __future__ import annotations
 
+import secrets
 import argparse
 import csv
 import gc
@@ -125,7 +126,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--eval-batch-size", type=int, default=None)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--device", default="0")
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=secrets.randbits(31))
     parser.add_argument("--instance-conf", type=float, default=0.25,
                         help="Fixed confidence for YOLO11 instance predictions in both val selection and final eval")
     parser.add_argument("--instance-iou", type=float, default=0.70,

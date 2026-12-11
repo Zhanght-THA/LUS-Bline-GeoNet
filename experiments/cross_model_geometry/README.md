@@ -15,7 +15,7 @@ Choose the matching CUDA PyTorch build before installing these dependencies.
 
 ## Data and training
 
-Run from the repository root. Use 512 × 512 grayscale PNGs and binary masks
+Run from the repository root. Use 512 脳 512 grayscale PNGs and binary masks
 encoded as 0/1, with matching filenames under `train/images`, `train/masks`,
 `val/images`, and `val/masks`. Geometry metadata is generated from the
 training and validation masks.
@@ -33,7 +33,7 @@ python experiments/cross_model_geometry/resnet34_fpn/train.py --model fpn_resnet
 ```
 
 Each folder includes a `prepare.py` for geometry metadata. Training uses
-AdamW, learning rate and weight decay 1e-4, seed 42, 10 warmup epochs, and up to
+AdamW, learning rate and weight decay 1e-4, a run-specific random seed (42 in the archived configurations), 10 warmup epochs, and up to
 600 epochs. Validation runs every epoch with batch 4. VM-UNet and S2DENet use
 patience 10; ResNet34-FPN uses patience 15. Model-specific geometry loss schedules
 and residual coefficients are preserved in the respective code/configuration.

@@ -1,89 +1,39 @@
 # B-GeoNet
 
-**Geometry-guided B-line segmentation in lung ultrasound.**
-
-B-GeoNet combines a Rolling-UNet pixel pathway with learnable B-line geometry queries. Each query describes a ribbon using two endpoints and two widths. A differentiable rasterizer converts these predictions into a spatial prior, which guides the final segmentation through a residual fusion head.
-
-| Model | Parameters | Input | Geometry |
-| --- | ---: | --- | --- |
-| B-GeoNet | 2,599,897 | 512 × 512 grayscale | 16 queries × 6 parameters |
-
-The CUDA inference runtime uses vectorized Rolling operations, fixed coordinate grids, compiled rasterization and fusion modules, and CUDA Graph execution. The accompanying benchmark provides model-specific training routes and a common evaluation interface for **36 comparison models**.
+B-GeoNet segments B-lines in 512 × 512 lung ultrasound frames. A Rolling-UNet backbone supplies pixel features. Each of 16 queries predicts two endpoints, two widths and a presence score. A differentiable renderer turns these predictions into a spatial prior for residual refinement (2,599,897 parameters).
 
 ```mermaid
 flowchart LR
-    I[Ultrasound image] --> R[Rolling-UNet]
+    I[Ultrasound frame] --> R[Rolling-UNet]
     R --> P[Pixel prediction]
     R --> Q[16 geometry queries]
-    Q --> G[Endpoints, widths and confidence]
-    G --> S[Differentiable ribbon rasterization]
-    R --> F[Residual fusion]
+    Q --> G[Rendered spatial prior]
+    R --> F[Residual refinement]
     P --> F
-    S --> F
-    F --> O[B-line segmentation]
+    G --> F
+    F --> M[B-line mask]
 ```
 
-## Installation
+## Dataset and weights
 
-Use Python 3.11 and a CUDA-capable PyTorch environment. Run commands from the repository root.
+The clinical dataset contains 34,221 physician-annotated frames from 252 patients. The patient-disjoint training, validation and test sets contain 27,814, 3,691 and 2,716 frames from 202, 25 and 25 patients, respectively. [Dataset DOI](https://doi.org/10.5281/zenodo.24370395) (public record pending).
 
-```bash
-python -m pip install -r requirements.txt
-```
+The [weight collection](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/tree/main) contains 36 baseline checkpoints, [B-GeoNet](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/blob/main/Proposed/B-GeoNet.pth) and three geometry-enhanced variants. Use the [checkpoint manifest](https://huggingface.co/THA-zhang/LUSBench_Bline_Weights/blob/main/manifest.json) and [model configurations](Model_Configuration.csv) to identify the corresponding files and training settings.
 
-Additional benchmark dependencies and model repositories are described in [Benchmark guide](docs/benchmark.md).
+## Training and evaluation
 
-## Train B-GeoNet
-
-Place 512 × 512 PNG images and single-channel binary masks under the following structure. Image and mask filenames must match; foreground labels are `1` and background labels are `0`.
-
-```text
-data/Size_512/
-  train/images/    train/masks/
-  val/images/      val/masks/
-  test/images/     test/masks/
-```
+Install the dependencies for your model using the [benchmark guide](docs/benchmark.md). Place paired images and binary masks with matching filenames under `data/Size_512/{train,val,test}/{images,masks}`. To train B-GeoNet:
 
 ```bash
 python -m bgeonet.prepare data/Size_512 outputs/geometry.json
-python -m bgeonet.train --root data/Size_512 --metadata outputs/geometry.json \
-  --output outputs/bgeonet --batch-size 32
+python -m bgeonet.train --root data/Size_512 --metadata outputs/geometry.json --output outputs/bgeonet
 ```
 
-The geometry preparation step uses training and validation masks. Training saves `best.pth`, `last.pth`, per-epoch history and optimizer, scheduler and random-number states. Resume with the same settings and `--resume outputs/bgeonet/last.pth`.
-
-## Evaluate
+For a baseline, use its family training entry point. For example, to train and evaluate U-Net:
 
 ```bash
-python -m benchmarks.evaluate --model bgeonet \
-  --checkpoint outputs/bgeonet/best.pth \
-  --images data/Size_512/test/images --masks data/Size_512/test/masks \
-  --output outputs/bgeonet_test
+python -m experiments.monai.train_512 --april-root third_party/april_medseg --data-root data/Size_512 --output-dir outputs/monai --models monai_unet --run-mode formal
+python -m benchmarks.evaluate --model monai_unet --checkpoint weights/CNN/monai_unet.pth --images data/Size_512/test/images --masks data/Size_512/test/masks --output outputs/unet_test
 ```
 
-The runtime uses CUDA, BF16 network operations and FP32 geometry. Add `--eager` to run without module compilation and graph capture. Add `--postprocess centerline100` to also report the B-line centerline-length postprocessing condition.
-
-Each run produces **59 aggregate metrics**, a complete `test_cases.csv`, lesion-level records and an input checksum manifest. Dice and IoU are image means; lesion precision, recall and F1 use pooled one-to-one matching at strict IoU > 0.2, 0.3 and 0.5. Standard deviations use the population convention.
-
-## Model and benchmark documentation
-
-- [Architecture and loss design](docs/architecture.md)
-- [36-model benchmark and dependencies](docs/benchmark.md)
-- [Evaluation and inference timing](docs/protocol.md)
-- [Third-party acknowledgments](THIRD_PARTY.md)
-
-## Source layout
-
-| Directory | Contents |
-| --- | --- |
-| `bgeonet/` | Model, geometry supervision, training and inference runtime |
-| `benchmarks/` | Common evaluator, 36-model registry and native adapters |
-| `experiments/` | Model-family training implementations |
-| `evaluation/` | Native architecture builders and supporting evaluators |
-| `metrics/` | Pixel, boundary, topology and lesion metrics |
-| `configs/` | B-GeoNet training settings |
-| `tests/` | Raster, Rolling operation and metric checks |
-
-## Cross-model geometry experiments
-
-[Cross-model geometry training code](experiments/cross_model_geometry/README.md) for VM-UNet, S2DENet and ResNet34-FPN with geometry branches.
+Set `--checkpoint` to the downloaded or validation-selected weights. For B-GeoNet, use `--model bgeonet`. New training runs draw a random seed by default. The configuration table lists archived seeds where available. [Architecture](docs/architecture.md) · [Evaluation protocol](docs/protocol.md) · [Geometry variants](experiments/cross_model_geometry/README.md)

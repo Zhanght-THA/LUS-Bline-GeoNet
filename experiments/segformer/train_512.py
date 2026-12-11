@@ -2,13 +2,14 @@
 # -*- coding: utf-8 -*-
 """Final native Size-512 SegFormer-B2 benchmark training script.
 
-Protocol identity: epochs=600, patience=15, warmup=10, seed=42,
+Protocol identity: epochs=600, patience=15, warmup=10, random seed,
 effective batch=4, learning rate=1e-4, fixed inference threshold=0.5,
 and checkpoint selection by native-512 validation mean per-image Dice.
 """
 # This file does not balance images and never searches the test threshold.
 from __future__ import annotations
 
+import secrets
 import csv
 import gc
 import json
@@ -42,7 +43,7 @@ WEIGHT_DECAY = 1e-4
 WARMUP_EPOCHS = 10
 PATIENCE = 15
 MIN_DELTA = 1e-4
-SEED = 42
+SEED = secrets.randbits(31)
 PREDICTION_THRESHOLD = 0.50
 HORIZONTAL_FLIP_PROB = 0.50
 AMP_ENABLED = False  # B-line stability run: FP32, no FP16 autocast

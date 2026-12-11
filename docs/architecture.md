@@ -42,7 +42,7 @@ For either final or pixel logits, segmentation loss is A times binary cross-entr
 
 Geometry loss is endpoint Smooth L1 plus width Smooth L1 plus 0.25 times cosine direction loss. Objectness uses binary cross-entropy with logits. The released configuration uses **A = 0.5, B = 0.25**.
 
-Training uses AdamW, learning rate and weight decay 1e-4, ten warmup epochs, cosine scheduling, batch 32, BF16, seed 42, and gradient clipping at norm 1. The highest image-mean validation Dice selects the checkpoint; patience is ten epochs, with a maximum of 600 epochs. Horizontal image, mask and geometry flips provide augmentation.
+Training uses AdamW, learning rate and weight decay 1e-4, ten warmup epochs, cosine scheduling, batch 32, BF16, a randomly drawn seed for new training runs, and gradient clipping at norm 1. The highest image-mean validation Dice selects the checkpoint; patience is ten epochs, with a maximum of 600 epochs. Horizontal image, mask and geometry flips provide augmentation.
 
 ## Inference implementation
 

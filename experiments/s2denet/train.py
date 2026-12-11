@@ -28,6 +28,7 @@ represents 1e-12) rather than FP16.
 """
 from __future__ import annotations
 
+import secrets
 import argparse
 import csv
 import gc
@@ -132,7 +133,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--image-mean", type=float, default=0.100638)
     parser.add_argument("--image-std", type=float, default=0.145868)
     parser.add_argument("--grad-clip", type=float, default=1.0)
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--no-amp", action="store_true")
     parser.add_argument(
         "--resume", nargs="?", const="auto", default=None,
@@ -864,12 +865,20 @@ def main() -> None:
     if args.epochs < 1 or args.patience < 1:
         raise ValueError("--epochs and --patience must be positive")
 
-    seed_everything(args.seed)
     device = resolve_device(args.device)
     data_root = args.data_root.expanduser().resolve()
     repo_root = args.repo_root.expanduser().resolve()
     output_dir = (args.output_root.expanduser().resolve() / str(args.size) / "s2denet")
     output_dir.mkdir(parents=True, exist_ok=True)
+    if args.seed is None:
+        if args.resume is None:
+            args.seed = secrets.randbits(31)
+        else:
+            path = output_dir / "last.pt" if args.resume == "auto" else Path(args.resume).expanduser()
+            saved = torch.load(path, map_location="cpu", weights_only=True)
+            args.seed = saved["config"]["seed"]
+            del saved
+    seed_everything(args.seed)
 
     effective_batch = 4 if args.size == 512 else 16
     micro_batch = args.micro_batch or effective_batch
@@ -1075,7 +1084,7 @@ def main() -> None:
         log(
             f"Epoch {epoch:03d}/{args.epochs} lr={current_lr:.3e} "
             f"train_loss={train_loss:.6f} val_loss={val_stats['loss']:.6f} "
-            f"val_dice={val_stats['dice_mean']:.6f}±{val_stats['dice_std']:.6f} "
+            f"val_dice={val_stats['dice_mean']:.6f}卤{val_stats['dice_std']:.6f} "
             f"best={best_dice:.6f} bad_epochs={bad_epochs}/{args.patience}"
         )
         if bad_epochs >= args.patience:

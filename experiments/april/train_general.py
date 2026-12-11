@@ -20,6 +20,7 @@ Edit only the USER SETTINGS section before running.
 
 from __future__ import annotations
 
+import secrets
 import csv
 import gc
 import json
@@ -101,7 +102,7 @@ MODELS_TO_RUN = [
 NUM_CLASSES = 2  # 0 background, 1 foreground
 IN_CHANNELS = 3  # grayscale is replicated to three channels
 PRETRAINED = False  # fair architecture comparison: train every model from scratch where supported
-SEED = 42
+SEED = secrets.randbits(31)
 DETERMINISTIC = False
 USE_AMP = True
 NUM_WORKERS = 4
@@ -252,7 +253,7 @@ def seed_everything(seed: int) -> None:
 
 
 def worker_init_fn(worker_id: int) -> None:
-    worker_seed = (SEED + worker_id) % (2**32)
+    worker_seed = torch.initial_seed() % (2**32)
     np.random.seed(worker_seed)
     random.seed(worker_seed)
 

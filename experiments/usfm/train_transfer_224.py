@@ -20,6 +20,7 @@ Transfer protocol
 
 from __future__ import annotations
 
+import secrets
 import argparse
 import csv
 import importlib
@@ -98,7 +99,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--device", default="cuda:0")
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=secrets.randbits(31))
     parser.add_argument("--amp", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--amp-dtype", choices=("bfloat16", "float16"), default="bfloat16")
     parser.add_argument("--horizontal-flip", type=float, default=0.5)

@@ -33,7 +33,7 @@ Training:
   shuffle=True, no replacement sampler, no positive/negative balancing
   CE + Dice loss (0.4 / 0.6), foreground CE weight=5
   effective batch size=4 by default (batch=1, grad_accum=4)
-  fixed seed=42
+  random seed
 
 Families:
   MONAI:
@@ -58,6 +58,7 @@ passes the requested model, track, dataset root, and run mode.
 
 from __future__ import annotations
 
+import secrets
 import argparse
 import csv
 import gc
@@ -331,7 +332,7 @@ def parse_args() -> argparse.Namespace:
         help="Override per-model default precision.",
     )
     parser.add_argument("--num-workers", type=int, default=4)
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=secrets.randbits(31))
     parser.add_argument("--max-train-samples", type=int, default=None)
     parser.add_argument("--max-val-samples", type=int, default=None)
     parser.add_argument("--max-test-samples", type=int, default=None)
