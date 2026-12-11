@@ -23,7 +23,7 @@ SAM2 is imported from the installed `sam2` package. SegFormer-B2 is constructed 
 
 ## Model configurations
 
-[Model_Configuration.csv](../configs/Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Configuration basis identifies recorded settings, released trainer defaults or checkpoint-only evidence. Empty fields are unverified or inapplicable. Random is the default seed policy for new training; recorded seeds refer to archived runs. Ultralytics nbs is its nominal batch setting.
+[Model_Configuration.csv](../configs/Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Empty fields are unverified or inapplicable. Training draws a random seed by default. Ultralytics nbs is its nominal batch setting.
 
 For the final YOLO11l-seg run, set micro-batch 2, nbs 8 and patience 10 when invoking the family trainer. USFM uses channel 1 of a joint three-class checkpoint.
 
@@ -79,6 +79,6 @@ python tools/evaluate.py monai_unet
 
 The evaluation command uses published weights. The model registry stores native input preprocessing and inference precision.
 
-SAM adapters use full-image fixed-box prompts. YOLO11 uses native instance confidence 0.25 and NMS IoU 0.70; YOLO26 uses semantic foreground probabilities. USFM retains its three-class output and evaluates foreground channel 1. The benchmark's historical RWKV-UNet and USFM checkpoints retain their original training protocols.
+SAM adapters use full-image fixed-box prompts. YOLO11 uses native instance confidence 0.25 and NMS IoU 0.70; YOLO26 uses semantic foreground probabilities. USFM retains its three-class output and evaluates foreground channel 1.
 
 The evaluator uses `weights_only=True` checkpoint loading. YOLO checkpoint classes are explicitly restricted to registered Torch/Ultralytics neural-network types. External architectures remain under their upstream licenses.
