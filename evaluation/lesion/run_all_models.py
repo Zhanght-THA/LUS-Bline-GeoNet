@@ -292,16 +292,6 @@ def plan(args):
     weights_root = args.weights_root.expanduser().resolve()
     output_root = args.output_root.expanduser().resolve()
     config = load_config(args.env_config)
-    cleanup_manifest = data_root / "gt_component_cleanup.json"
-    if (data_root / ".incomplete").exists():
-        raise RuntimeError(f"Derived GT root is incomplete: {data_root}")
-    if not cleanup_manifest.is_file():
-        raise FileNotFoundError(
-            f"Missing GT cleanup manifest; run preprocess_gt_components.py first: {cleanup_manifest}"
-        )
-    cleanup = json.loads(cleanup_manifest.read_text(encoding="utf-8"))
-    if cleanup.get("connectivity") != 8 or cleanup.get("remove_rule") != "component_area < 5":
-        raise ValueError(f"Unexpected GT cleanup protocol in {cleanup_manifest}")
     datasets = {}
     for size, track in TRACKS.items():
         image_dir = data_root / track / "test/images"
@@ -350,8 +340,6 @@ def plan(args):
         "repo_root": str(repo), "data_root": str(data_root),
         "weights_root": str(weights_root), "output_root": str(output_root),
         "datasets": datasets,
-        "dataset_manifest": str(cleanup_manifest),
-        "dataset_manifest_sha256": sha256(cleanup_manifest),
         "tasks": rows,
     }
     args.plan.parent.mkdir(parents=True, exist_ok=True)
@@ -368,14 +356,6 @@ def plan(args):
 
 def run(args):
     payload = json.loads(args.plan.read_text(encoding="utf-8"))
-    manifest_path = payload.get("dataset_manifest")
-    expected_manifest_hash = payload.get("dataset_manifest_sha256")
-    if manifest_path and expected_manifest_hash:
-        current_manifest_hash = sha256(Path(manifest_path))
-        if current_manifest_hash != expected_manifest_hash:
-            raise RuntimeError(
-                "Dataset cleanup manifest changed after plan creation; build and review a new plan"
-            )
     data_root = Path(payload["data_root"])
     for size, track in TRACKS.items():
         planned = payload["datasets"][str(size)]
@@ -410,8 +390,7 @@ def run(args):
                      if provenance.is_file() else {})
             if (prior.get("checkpoint_sha256") == row["checkpoint_sha256"]
                     and prior.get("data_root") == payload["data_root"]
-                    and prior.get("dataset_manifest_sha256")
-                    == payload.get("dataset_manifest_sha256")):
+                    and prior.get("schema") == "lusbench-lesion-task-provenance-v2"):
                 print(f"[SKIP COMPLETE] {row['size']}/{row['model']}")
                 continue
             failures.append({"size": row["size"], "model": row["model"],
@@ -446,13 +425,12 @@ def run(args):
             print(f"[FAILED] see {log_path}")
         else:
             provenance.write_text(json.dumps({
-                "schema": "lusbench-lesion-task-provenance-v1",
+                "schema": "lusbench-lesion-task-provenance-v2",
                 "completed_at": datetime.now(timezone.utc).isoformat(),
                 "size": row["size"], "family": row["family"], "model": row["model"],
                 "checkpoint": row["checkpoint"],
                 "checkpoint_sha256": actual_checkpoint_hash,
                 "data_root": payload["data_root"],
-                "dataset_manifest_sha256": payload.get("dataset_manifest_sha256"),
                 "command": command,
             }, ensure_ascii=False, indent=2), encoding="utf-8")
             print(f"[COMPLETE] {result}")
@@ -468,7 +446,7 @@ def main():
     p = commands.add_parser("plan")
     p.add_argument("--repo-root", type=Path, required=True)
     p.add_argument("--data-root", type=Path, required=True,
-                   help="Derived root produced by preprocess_gt_components.py")
+                   help="Dataset root containing the image and reference-mask directories")
     p.add_argument("--weights-root", type=Path, required=True)
     p.add_argument("--output-root", type=Path, required=True)
     p.add_argument("--env-config", type=Path)

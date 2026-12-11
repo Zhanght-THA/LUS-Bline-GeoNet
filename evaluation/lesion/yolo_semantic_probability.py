@@ -1,13 +1,6 @@
-"""Recover dense foreground probabilities from Ultralytics semantic logits.
-
-Ultralytics ``Results.semantic_mask`` contains the final class-ID map.  AP and
-FROC require a continuous score, so the evaluator installs a small postprocess
-tap that preserves the raw semantic logits and transforms them with the same
-resize/unpadding operation used by Ultralytics before the logits are discarded.
-"""
+"""Read foreground probabilities from YOLO semantic logits for AP and FROC."""
 from __future__ import annotations
 
-from types import MethodType
 from typing import Any
 
 import numpy as np
@@ -77,25 +70,25 @@ def install_probability_tap(model: Any, foreground_class: int = 1) -> None:
         raise RuntimeError("YOLO predictor is not initialized; run one warm-up prediction first")
     if getattr(predictor, TAP_ATTRIBUTE, False):
         return
-    original_postprocess = predictor.postprocess
+    batch = {}
 
-    def postprocess_with_probability(self, predictions, image, original_images, *args, **kwargs):
-        raw = _unwrap_predictions(predictions)
-        results = original_postprocess(predictions, image, original_images, *args, **kwargs)
-        if len(results) != int(raw.shape[0]):
-            raise RuntimeError(
-                f"YOLO result/logit batch mismatch: {len(results)} != {int(raw.shape[0])}"
-            )
-        input_shape = tuple(int(value) for value in image.shape[-2:])
-        for result, one_logits in zip(results, raw):
-            original_shape = tuple(int(value) for value in result.orig_img.shape[:2])
+    def capture_logits(module, inputs, output):
+        batch["logits"] = _unwrap_predictions(output)
+        batch["input_shape"] = tuple(inputs[0].shape[-2:])
+
+    def attach_probabilities(predictor):
+        logits = batch.pop("logits")
+        input_shape = batch.pop("input_shape")
+        if len(predictor.results) != len(logits):
+            raise RuntimeError("YOLO result/logit batch mismatch")
+        for result, one_logits in zip(predictor.results, logits):
             probability = foreground_probability_from_logits(
-                one_logits, input_shape, original_shape, foreground_class
+                one_logits, input_shape, tuple(result.orig_img.shape[:2]), foreground_class
             )
             setattr(result, RESULT_ATTRIBUTE, probability)
-        return results
 
-    predictor.postprocess = MethodType(postprocess_with_probability, predictor)
+    predictor.model.register_forward_hook(capture_logits)
+    predictor.callbacks["on_predict_batch_end"].append(attach_probabilities)
     setattr(predictor, TAP_ATTRIBUTE, True)
 
 

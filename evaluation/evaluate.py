@@ -57,11 +57,8 @@ def main():
     parser.add_argument('--images', required=True, type=Path)
     parser.add_argument('--masks', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
-    parser.add_argument('--postprocess', choices=['none', 'centerline100'], default='none')
     parser.add_argument('--eager', action='store_true', help='Use eager B-GeoNet execution')
     args = parser.parse_args()
-    if args.postprocess == "centerline100":
-        from evaluation.metrics.centerline100 import filter_short
     paths = sorted(args.images.glob('*.png'))
     if not paths or {p.name for p in paths} != {p.name for p in args.masks.glob('*.png')}:
         raise ValueError('Expected nonempty paired PNG image and mask directories')
@@ -78,12 +75,10 @@ def main():
         registry = json.loads((Path(__file__).resolve().parents[1] / 'configs/models.json').read_text())
         job = dict(registry[args.model], checkpoint=str(args.checkpoint))
         adapter = Adapter(job)
-    modes = ['raw'] + (['centerline100'] if args.postprocess == 'centerline100' else [])
-    runs, rows = {}, {}
-    for mode in modes:
-        output = args.output/mode; output.mkdir()
-        runs[mode] = LesionRun(args.model, 512, output/'lesion', split='test')
-        rows[mode] = []
+    output = args.output / 'raw'
+    output.mkdir()
+    run = LesionRun(args.model, 512, output / 'lesion', split='test')
+    rows = []
     image = adapter.prepare(paths[0]); adapter.start(image)
     for _ in range(10):
         adapter.predict(image)
@@ -101,28 +96,20 @@ def main():
         if gt.ndim != 2 or not set(np.unique(gt)).issubset({0, 1}):
             raise ValueError('Masks must be single-channel, label 0/1 PNGs')
         gt = gt > 0
-        predictions = {'raw': (pred, 0.)}
-        if 'centerline100' in modes:
-            start = time.perf_counter(); post, _ = filter_short(pred)
-            predictions['centerline100'] = (post, (time.perf_counter()-start)*1000)
-        for mode, (mask, post_ms) in predictions.items():
-            runs[mode].add(path.name, gt, mask, probability, ms,
-                           score_source='native_instance_confidence' if args.model.startswith('yolo11') else 'mean_foreground_probability')
-            rows[mode].append(dict(image_id=path.stem, filename=path.name, **case(gt, mask, ms), postprocessing_time_ms=post_ms))
+        run.add(path.name, gt, pred, probability, ms,
+                score_source='native_instance_confidence' if args.model.startswith('yolo11') else 'mean_foreground_probability')
+        rows.append(dict(image_id=path.stem, filename=path.name, **case(gt, pred, ms)))
         if index % 100 == 0:
             print(f'{index+1}/{len(paths)}', flush=True)
-    for mode in modes:
-        lesion = runs[mode].finalize()
-        detail = {Path(row['image_id']).stem: row for row in runs[mode].cases}
-        for row in rows[mode]:
-            row.update({k: v for k, v in detail[row['image_id']].items() if k not in row})
-        metrics = aggregate(rows[mode], lesion)
-        report = dict(model=args.model, images=len(paths), postprocessing=mode,
-                      checkpoint_sha256=sha(args.checkpoint), std_ddof=0, threshold=.5,
-                      timing='CUDA synchronized prepared-input forward and probability conversion; excludes I/O and CPU metrics. YOLO includes its native predict preprocessing/postprocessing.', **metrics)
-        output = args.output/mode
-        csvwrite(output/'test_cases.csv', rows[mode]); csvwrite(output/'metrics.csv', [metrics])
-        (output/'result.json').write_text(json.dumps(report, indent=2, allow_nan=False))
+    lesion = run.finalize()
+    for row, lesion_case in zip(rows, run.cases):
+        row.update({k: v for k, v in lesion_case.items() if k not in row})
+    metrics = aggregate(rows, lesion)
+    report = dict(model=args.model, images=len(paths), checkpoint_sha256=sha(args.checkpoint),
+                  std_ddof=0, threshold=.5, timing='CUDA-synchronized prediction on prepared input', **metrics)
+    csvwrite(output / 'test_cases.csv', rows)
+    csvwrite(output / 'metrics.csv', [metrics])
+    (output / 'result.json').write_text(json.dumps(report, indent=2, allow_nan=False))
 
 
 if __name__ == '__main__':

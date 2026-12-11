@@ -344,8 +344,6 @@ class LesionRun:
             "images": len(self.cases),
             "pixel_threshold": self.pixel_threshold,
             "connectivity": 8, "iou_rule": "strictly_greater_than",
-            "gt_component_preprocessing": "remove area < 5 pixels in derived GT",
-            "prediction_component_filter": "none",
             "fixed_matching": "maximum_cardinality_one_to_one",
             "ranked_matching": "descending_component_score_greedy_one_to_one",
             "ap_definition": "all_point_interpolated_precision_envelope_area",
