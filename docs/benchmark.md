@@ -23,9 +23,9 @@ SAM2 is imported from the installed `sam2` package. SegFormer-B2 is constructed 
 
 ## Model configurations
 
-[Model_Configuration.csv](../configs/Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Empty fields are unverified or inapplicable. Training draws a random seed by default. Ultralytics nbs is its nominal batch setting.
+[Model_Configuration.csv](../configs/Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Empty fields are unverified or inapplicable. Training draws a random seed by default.
 
-For the final YOLO11l-seg run, set micro-batch 2, nbs 8 and patience 10 when invoking the family trainer. USFM uses channel 1 of a joint three-class checkpoint.
+YOLO11l-seg uses a physical batch size of 2, a target effective batch size of 8 and an early stopping patience of 10 epochs. USFM uses channel 1 of a joint three-class checkpoint.
 
 ## Models
 
