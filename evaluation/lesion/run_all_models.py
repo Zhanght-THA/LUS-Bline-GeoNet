@@ -254,7 +254,7 @@ def write_csv(path, rows):
 
 
 def collect_completed(payload):
-    """Write one compact row per threshold for every completed task."""
+    """Write one lesion-metric row per completed task."""
     rows = []
     status_rows = []
     for task in payload["tasks"]:
@@ -270,6 +270,8 @@ def collect_completed(payload):
             continue
         summary = json.loads(result.read_text(encoding="utf-8"))
         for metric in summary.get("metrics", []):
+            if metric["iou_threshold"] != 0.2:
+                continue
             rows.append({
                 "order": task["order"], "size": task["size"],
                 "family": task["family"], "model": task["model"],

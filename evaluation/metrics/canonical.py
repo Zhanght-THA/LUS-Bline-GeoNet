@@ -1,4 +1,4 @@
-"""B-line canonical 59 fields; all pixel aggregates are per-image ddof=0."""
+"""Summarize per-image pixel metrics and lesion detection at IoU > 0.2."""
 import numpy as np
 from scipy import ndimage
 
@@ -6,7 +6,7 @@ PIXEL = ['dice', 'iou', 'recall', 'precision', 'hd', 'hd95', 'cc_delta', 'abs_cc
 LESION = ['gt_lesions', 'pred_lesions', 'lesion_tp', 'lesion_fp', 'lesion_fn', 'lesion_precision',
           'lesion_recall', 'lesion_f1', 'ap_lesion', 'froc_recall_fpi_0_25', 'froc_recall_fpi_0_5',
           'froc_recall_fpi_1', 'froc_recall_fpi_2']
-FIELDS = [f'{m}_{s}' for m in PIXEL for s in ('mean', 'std')] + ['empty_prediction_count', 'empty_prediction_rate'] + [f'{m}_iou{t}' for t in (20, 30, 50) for m in LESION]
+FIELDS = [f'{m}_{s}' for m in PIXEL for s in ('mean', 'std')] + ['empty_prediction_count', 'empty_prediction_rate'] + [f'{m}_iou20' for m in LESION]
 STRUCT = np.ones((3, 3), dtype=np.uint8)
 
 
@@ -40,9 +40,10 @@ def aggregate(rows, lesion):
     result['empty_prediction_count'] = sum(r['empty_prediction'] for r in rows)
     result['empty_prediction_rate'] = result['empty_prediction_count']/len(rows)
     for item in lesion['metrics']:
-        tag = int(round(item['iou_threshold']*100))
+        if item['iou_threshold'] != 0.2:
+            continue
         for key in LESION:
-            result[f'{key}_iou{tag}'] = item[key]
+            result[f'{key}_iou20'] = item[key]
     if set(result) != set(FIELDS) or not all(v is not None and np.isfinite(v) for v in result.values()):
-        raise ValueError('59-field schema incomplete or nonfinite; ranked probability outputs required')
+        raise ValueError('Metric summary incomplete or nonfinite; ranked probability outputs required')
     return result

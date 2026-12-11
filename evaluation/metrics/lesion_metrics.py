@@ -18,6 +18,7 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import maximum_bipartite_matching
 
 
+LESION_IOU = 0.2
 STRUCTURE_8 = np.ones((3, 3), dtype=np.uint8)
 
 
@@ -160,7 +161,7 @@ class LesionRun:
 
     def __init__(self, model: str, size: int, output_dir: Path,
                  split: str = "test",
-                 thresholds=(0.2, 0.3, 0.5), pixel_threshold=0.5,
+                 pixel_threshold=0.5,
                  fpi_budgets=(0.25, 0.5, 1.0, 2.0)):
         self.model = str(model)
         self.size = int(size)
@@ -168,7 +169,6 @@ class LesionRun:
         if split not in {"train", "val", "test"}:
             raise ValueError(f"Unsupported split: {split}")
         self.split = split
-        self.thresholds = tuple(float(value) for value in thresholds)
         self.pixel_threshold = float(pixel_threshold)
         self.fpi_budgets = tuple(float(value) for value in fpi_budgets)
         self.ids: set[str] = set()
@@ -176,8 +176,8 @@ class LesionRun:
         self.gt_components: list[dict[str, Any]] = []
         self.pred_components: list[dict[str, Any]] = []
         self.overlaps: list[dict[str, Any]] = []
-        self.detections = {threshold: [] for threshold in self.thresholds}
-        self.fixed = {threshold: [] for threshold in self.thresholds}
+        self.detections = []
+        self.fixed = []
         self.probability_images = 0
         self.score_sources: set[str] = set()
 
@@ -252,28 +252,27 @@ class LesionRun:
         for row in overlaps:
             self.overlaps.append({"image_id": image_id, **row})
 
-        for threshold in self.thresholds:
-            matches = _maximum_matches(adjacency, ng, threshold)
-            count = len(matches)
-            suffix = str(threshold).replace(".", "")
-            case[f"lesion_tp_iou{suffix}"] = count
-            case[f"lesion_fp_iou{suffix}"] = npred - count
-            case[f"lesion_fn_iou{suffix}"] = ng - count
-            for pred_id, gt_id, iou in matches:
-                self.fixed[threshold].append({
+        matches = _maximum_matches(adjacency, ng, LESION_IOU)
+        count = len(matches)
+        suffix = str(LESION_IOU).replace(".", "")
+        case["lesion_tp_iou02"] = count
+        case["lesion_fp_iou02"] = npred - count
+        case["lesion_fn_iou02"] = ng - count
+        for pred_id, gt_id, iou in matches:
+            self.fixed.append({
+                "image_id": image_id, "pred_component_id": pred_id + 1,
+                "gt_component_id": gt_id + 1, "matched_iou": iou,
+            })
+        if scores is not None:
+            for pred_id, is_tp, gt_id, iou in _ranked_decisions(
+                adjacency, scores, LESION_IOU
+            ):
+                self.detections.append({
                     "image_id": image_id, "pred_component_id": pred_id + 1,
-                    "gt_component_id": gt_id + 1, "matched_iou": iou,
+                    "score": float(scores[pred_id]), "is_tp": int(is_tp),
+                    "matched_gt_component_id": None if gt_id is None else gt_id + 1,
+                    "matched_iou": iou,
                 })
-            if scores is not None:
-                for pred_id, is_tp, gt_id, iou in _ranked_decisions(
-                    adjacency, scores, threshold
-                ):
-                    self.detections[threshold].append({
-                        "image_id": image_id, "pred_component_id": pred_id + 1,
-                        "score": float(scores[pred_id]), "is_tp": int(is_tp),
-                        "matched_gt_component_id": None if gt_id is None else gt_id + 1,
-                        "matched_iou": iou,
-                    })
         self.cases.append(case)
 
     def finalize(self) -> dict[str, Any]:
@@ -283,37 +282,31 @@ class LesionRun:
         ranked_available = self.probability_images == len(self.cases)
         total_gt = len(self.gt_components)
         total_pred = len(self.pred_components)
-        metric_rows = []
-        summary_metrics = []
-        for threshold in self.thresholds:
-            tp = sum(int(row[f"lesion_tp_iou{str(threshold).replace('.', '')}"])
-                     for row in self.cases)
-            fp, fn = total_pred - tp, total_gt - tp
-            ap = froc = curve = None
-            if ranked_available:
-                ap, froc, curve = _ranked_curve(
-                    self.detections[threshold], total_gt, len(self.cases), self.fpi_budgets
-                )
-                tag = int(round(threshold * 100))
-                _write_csv(self.output_dir / f"{self.split}_detections_iou{tag}.csv",
-                           self.detections[threshold])
-                _write_csv(self.output_dir / f"{self.split}_pr_froc_iou{tag}.csv", curve)
-            metric = {
-                "model": self.model, "size": self.size, "split": self.split,
-                "iou_threshold": threshold, "images": len(self.cases),
-                "gt_lesions": total_gt, "pred_lesions": total_pred,
-                "lesion_tp": tp, "lesion_fp": fp, "lesion_fn": fn,
-                "lesion_precision": _ratio(tp, tp + fp) or 0.0,
-                "lesion_recall": _ratio(tp, tp + fn),
-                "lesion_f1": _ratio(2 * tp, 2 * tp + fp + fn),
-                "ap_lesion": ap,
-                "froc_recall_fpi_0_25": None if froc is None else froc["0.25"]["sensitivity"],
-                "froc_recall_fpi_0_5": None if froc is None else froc["0.5"]["sensitivity"],
-                "froc_recall_fpi_1": None if froc is None else froc["1.0"]["sensitivity"],
-                "froc_recall_fpi_2": None if froc is None else froc["2.0"]["sensitivity"],
-            }
-            metric_rows.append(metric)
-            summary_metrics.append({**metric, "froc": froc})
+        tp = sum(int(row["lesion_tp_iou02"])
+                 for row in self.cases)
+        fp, fn = total_pred - tp, total_gt - tp
+        ap = froc = curve = None
+        if ranked_available:
+            ap, froc, curve = _ranked_curve(
+                self.detections, total_gt, len(self.cases), self.fpi_budgets
+            )
+            _write_csv(self.output_dir / f"{self.split}_detections_iou20.csv",
+                       self.detections)
+            _write_csv(self.output_dir / f"{self.split}_pr_froc_iou20.csv", curve)
+        metric = {
+            "model": self.model, "size": self.size, "split": self.split,
+            "iou_threshold": LESION_IOU, "images": len(self.cases),
+            "gt_lesions": total_gt, "pred_lesions": total_pred,
+            "lesion_tp": tp, "lesion_fp": fp, "lesion_fn": fn,
+            "lesion_precision": _ratio(tp, tp + fp) or 0.0,
+            "lesion_recall": _ratio(tp, tp + fn),
+            "lesion_f1": _ratio(2 * tp, 2 * tp + fp + fn),
+            "ap_lesion": ap,
+            "froc_recall_fpi_0_25": None if froc is None else froc["0.25"]["sensitivity"],
+            "froc_recall_fpi_0_5": None if froc is None else froc["0.5"]["sensitivity"],
+            "froc_recall_fpi_1": None if froc is None else froc["1.0"]["sensitivity"],
+            "froc_recall_fpi_2": None if froc is None else froc["2.0"]["sensitivity"],
+        }
         prefix = self.split
         _write_csv(self.output_dir / f"{prefix}_cases.csv", self.cases)
         _write_csv(self.output_dir / f"{prefix}_gt_components.csv", self.gt_components,
@@ -325,7 +318,7 @@ class LesionRun:
         _write_csv(self.output_dir / f"{prefix}_component_overlaps.csv", self.overlaps,
                    ("image_id", "gt_component_id", "pred_component_id",
                     "intersection_pixels", "union_pixels", "component_iou"))
-        _write_csv(self.output_dir / f"{prefix}_lesion_metrics.csv", metric_rows)
+        _write_csv(self.output_dir / f"{prefix}_lesion_metrics.csv", [metric])
         gt_nonempty = sum(int(row["gt_pixels"] > 0) for row in self.cases)
         eligible_cases = [row for row in self.cases if row["gt_pixels"] > 0]
         pixel_case_metrics: dict[str, Any] = {
@@ -346,7 +339,7 @@ class LesionRun:
             for row in self.cases
         )
         summary = {
-            "protocol_version": "lusbench-lesion-v2",
+            "protocol_version": "lusbench-lesion-v3",
             "model": self.model, "size": self.size, "split": self.split,
             "images": len(self.cases),
             "pixel_threshold": self.pixel_threshold,
@@ -363,7 +356,7 @@ class LesionRun:
             **pixel_case_metrics,
             "empty_prediction_count": empty_prediction_count,
             "empty_prediction_rate": empty_prediction_count / gt_nonempty if gt_nonempty else None,
-            "metrics": summary_metrics,
+            "metrics": [{**metric, "froc": froc}],
         }
         (self.output_dir / f"{prefix}_summary.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=2, allow_nan=False),

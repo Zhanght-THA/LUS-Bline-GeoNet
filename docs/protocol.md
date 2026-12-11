@@ -4,11 +4,11 @@ The common evaluator accepts paired 512 × 512 image and binary-mask directories
 
 ## Metrics
 
-The 59-field summary comprises:
+The 33-field summary comprises:
 
 - Mean and population standard deviation for Dice, IoU, pixel recall, pixel precision, HD, HD95, connected-component count difference, absolute count difference and inference time.
 - Empty-prediction count and rate.
-- Thirteen lesion fields at each strict IoU threshold 0.2, 0.3 and 0.5: GT count, prediction count, TP, FP, FN, precision, recall, F1, AP and four FROC operating points.
+- Thirteen lesion fields at strict component IoU > 0.2: GT count, prediction count, TP, FP, FN, precision, recall, F1, AP and four FROC operating points.
 
 Components use 8-connectivity. Lesion TP uses maximum-cardinality one-to-one matching over pairs exceeding the specified IoU threshold. F1 is computed from pooled TP/FP/FN. HD and HD95 use symmetric boundary distances; an empty prediction receives a 512-pixel penalty. The B-line evaluation track requires nonempty ground truth.
 

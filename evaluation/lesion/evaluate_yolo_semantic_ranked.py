@@ -117,7 +117,7 @@ def main() -> int:
 
     lesion_run = LesionRun(
         args.model, args.size, output_dir, split=args.split,
-        thresholds=(0.2, 0.3, 0.5), pixel_threshold=0.5,
+        pixel_threshold=0.5,
         fpi_budgets=(0.25, 0.5, 1.0, 2.0),
     )
     for start in tqdm(
