@@ -1,42 +1,5 @@
 #!/usr/bin/env python3
-"""Unified evaluator for models trained by autodl_easy_models_benchmark.py.
-
-The evaluator imports the original training script so model construction,
-preprocessing, output unwrapping, AMP dtype, and checkpoint conventions stay
-identical to training.
-
-Default scope:
-  - family: CNN
-  - models: aau_net, nnunet_2d
-  - sizes: 224, 512
-  - splits: train, val, test
-
-Evaluation protocol:
-  - fixed probability threshold 0.5;
-  - 224 samples are independent images: no stitching and no output resize;
-  - GT-empty samples are excluded from case metrics and macro mean/std;
-  - GT-nonempty/pred-empty samples receive Dice/IoU/Precision/Recall = 0,
-    while HD/HD95 are NaN and excluded from distance mean/std;
-  - HD and HD95 are symmetric Euclidean surface distances in pixels;
-  - connected components use 8-connectivity and
-    cc_delta = gt_components - pred_components;
-  - all reported segmentation metrics are per-image macro statistics;
-  - efficiency excludes disk I/O, DataLoader, host-to-device transfer, metric
-    computation, CSV output, and visualization. It includes model forward,
-    softmax, and thresholding;
-  - no prediction-mask images are saved. Each split saves only one top-5 and
-    one bottom-5 Dice montage, with GT-empty samples excluded.
-
-Expected weight layout:
-  ../Pth/<family>/<size>/<model>/*best*.pth
-
-Expected dataset layout:
-  <data_root>/<split>/images/*.png
-  <data_root>/<split>/masks/*.png
-
-Run this file inside the same APRIL-MedSeg environment and repository as the
-training script.
-"""
+"""Evaluate APRIL-MedSeg models on the lung ultrasound benchmark."""
 
 from __future__ import annotations
 

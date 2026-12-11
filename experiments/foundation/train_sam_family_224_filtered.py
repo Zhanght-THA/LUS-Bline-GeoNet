@@ -1,13 +1,5 @@
 #!/usr/bin/env python3
-"""
-Run the existing Size_512 SAM2 / MedSAM / SAMUS benchmark implementation on
-Size_224_filtered.
-
-The existing training scripts already resize predictions back to the native
-mask shape before evaluation. Therefore, when the input dataset contains
-224x224 masks, validation selection and test evaluation are direct 224-patch
-metrics. No 512 reconstruction is performed.
-"""
+"""Train SAM2, MedSAM or SAMUS on 224-pixel images."""
 
 from __future__ import annotations
 
@@ -310,7 +302,7 @@ def main() -> None:
 
     epochs = args.epochs if args.epochs is not None else 600
     warmup = args.warmup_epochs if args.warmup_epochs is not None else 10
-    patience = args.patience if args.patience is not None else 15
+    patience = args.patience if args.patience is not None else 10
     max_train = max_val = max_test = 0
 
     protocol = {

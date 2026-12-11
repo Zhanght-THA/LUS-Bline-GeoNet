@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Final native Size-512 YOLO26s semantic benchmark training script.
 
-Protocol identity: epochs=600, patience=15, warmup=10, random seed,
+Protocol identity: epochs=600, patience=10, warmup=10, random seed,
 batch=4, learning rate=1e-4, fixed semantic threshold=0.5, and every epoch
 ranked by native-512 validation mean per-image Dice.
 
@@ -34,7 +34,7 @@ BATCH_SIZE = 4
 PRED_BATCH_SIZE = 4
 NUM_WORKERS = 4
 MAX_SAMPLES_PER_SPLIT = None
-PATIENCE = 15
+PATIENCE = 10
 LEARNING_RATE = 1e-4
 WEIGHT_DECAY = 1e-4
 WARMUP_EPOCHS = 10

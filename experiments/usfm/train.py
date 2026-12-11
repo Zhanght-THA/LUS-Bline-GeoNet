@@ -32,7 +32,7 @@ from usdsgen.utils.modelutils import remap_pretrained_keys_vit
 
 CFG = SimpleNamespace(decoder_lr=1e-4, encoder_lr=1e-5, weight_decay=1e-4,
                       ce_weight=.4, dice_weight=.6, epochs=600, warmup_epochs=10,
-                      min_lr_ratio=.01, patience=15, batch_size=4, grad_clip=1.,
+                      min_lr_ratio=.01, patience=10, batch_size=4, grad_clip=1.,
                       foreground_weight=5., threshold=.5, horizontal_flip=.5)
 MEAN = np.array([.485, .456, .406], dtype=np.float32)[:, None, None]
 STD = np.array([.229, .224, .225], dtype=np.float32)[:, None, None]

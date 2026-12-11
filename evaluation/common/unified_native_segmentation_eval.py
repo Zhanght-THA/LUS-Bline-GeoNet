@@ -1,25 +1,5 @@
 #!/usr/bin/env python3
-"""Shared native-resolution evaluation engine for the LUS benchmark.
-
-This module is used by the MONAI and Mamba family entry scripts.  It contains
-only family-independent dataset loading, checkpoint loading, metrics,
-efficiency measurement, visualisation, and report writing.
-
-Protocol implemented here:
-  * evaluate Size_224 patches and Size_512 images independently at native size;
-  * fixed foreground probability threshold (normally 0.5);
-  * exclude GT-empty cases from all per-case metric aggregates;
-  * for GT-nonempty/pred-empty cases, overlap/precision/recall are 0 and
-    HD/HD95 are NaN and excluded from distance aggregates;
-  * HD/HD95 are symmetric Euclidean surface distances in pixels;
-  * connected components use 8-connectivity;
-  * cc_delta = gt_components - predicted_components;
-  * abs_cc_delta = abs(gt_components - predicted_components), computed per image;
-  * report per-image macro mean and population standard deviation only;
-  * time GPU forward + probability conversion + thresholding, excluding I/O,
-    DataLoader work, host-to-device transfer, metrics, CSV, and visualisation;
-  * do not save all prediction masks; save only top/bottom Dice montages.
-"""
+"""Shared native-resolution evaluation engine for the LUS benchmark."""
 
 from __future__ import annotations
 

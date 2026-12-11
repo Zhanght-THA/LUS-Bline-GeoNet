@@ -1,24 +1,5 @@
 #!/usr/bin/env python3
-"""Fine-tune standard Meta SAM 3 on a native-size binary LUS benchmark.
-
-Benchmark protocol
-------------------
-* Prepared masks are binary; foreground defaults to value 1.
-* Empty and non-empty binary masks are accepted by default.
-* Every retained training image is visited exactly once per epoch.
-* Every image receives the same full-image box; the prompt contains no
-  ground-truth-derived location information.
-* SAM 3 keeps its native 1008 x 1008 interactive-image input.
-* The best checkpoint is chosen only by mean per-image validation Dice at the
-  fixed probability threshold (default 0.5).
-* Test metrics are computed once after loading the best validation checkpoint.
-
-This script uses the standard ``sam3.pt`` checkpoint and the official SAM 3
-source tree.  It deliberately sets ``load_from_HF=False`` and never downloads
-weights.  By default only the interactive prompt encoder and mask decoder are
-trained, matching the decoder-only protocol used by the existing SAM2
-benchmark.
-"""
+"""Fine-tune standard Meta SAM 3 on a native-size binary LUS benchmark."""
 
 from __future__ import annotations
 
@@ -141,7 +122,7 @@ def parse_args() -> argparse.Namespace:
 def apply_run_mode_defaults(args: argparse.Namespace) -> None:
     defaults = {
         "epochs": 600,
-        "patience": 15,
+        "patience": 10,
         "warmup_epochs": 10,
         "grad_accum": 4,
         "num_workers": 4,

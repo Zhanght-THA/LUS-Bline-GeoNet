@@ -1,16 +1,5 @@
 #!/usr/bin/env python3
-"""Retrain MONAI UNet, Attention U-Net, and VNet on the fixed Size_512 split.
-
-This is a thin model-registration layer over the retained final Size_512
-benchmark backend. Reusing that backend
-keeps the dataset loading, augmentation, loss, optimizer, schedule, checkpoint
-selection, metrics, and output layout identical to the current benchmark.
-
-Place both files in the APRIL repository root, then run this file.  The MONAI
-models receive the same three-channel replicated grayscale tensor as the APRIL
-models; a parameter-free mean operation restores the native one-channel MONAI
-input.  Therefore no image information or learned adapter is added.
-"""
+"""Train the MONAI U-Net, Attention U-Net, V-Net and U-Net++ models on 512-pixel images."""
 
 from __future__ import annotations
 

@@ -1,60 +1,5 @@
 #!/usr/bin/env python3
-"""
-Unified Size_224 patch-level binary benchmark for APRIL-MedSeg.
-
-FINAL Size_224 protocol
------------------------
-Dataset:
-  ./data/Size_224
-  train/images, train/masks
-  val/images,   val/masks
-  test/images,  test/masks
-
-Every retained 224x224 patch is a benchmark sample.
-There is NO reconstruction to 512x512.
-
-Checkpoint selection:
-  fixed threshold = 0.5
-  best checkpoint = highest validation mean per-patch Dice
-
-Final test:
-  load the validation-selected best checkpoint and evaluate directly on all
-  test 224x224 patches. Report:
-    mean Dice, mean IoU,
-    global Dice, global IoU,
-    micro precision, recall, specificity,
-    macro precision, recall, specificity,
-    TP, FP, FN, TN,
-    Dice quartiles and Dice-bin histogram.
-
-Training:
-  formal: 600 epochs maximum, warmup 10, patience 15
-  every formal epoch traverses every training patch exactly once
-  shuffle=True, no replacement sampler, no positive/negative balancing
-  CE + Dice loss (0.4 / 0.6), foreground CE weight=5
-  effective batch size=4 by default (batch=1, grad_accum=4)
-  random seed
-
-Families:
-  MONAI:
-    monai_unet
-    monai_unetplusplus
-    monai_attention_unet
-    monai_vnet
-
-  Mamba/SSM:
-    swin_umamba
-    mamba_unet
-    vm_unet_v2
-    nnmamba_2d
-
-DCM Net is intentionally not part of the default benchmark because the prior
-Size_512 run was unstable. It can be added later only if the benchmark policy
-is explicitly changed.
-
-Use ``tools/train.py`` as the public entrypoint; it selects this backend and
-passes the requested model, track, dataset root, and run mode.
-"""
+"""Unified Size_224 patch-level binary benchmark for APRIL-MedSeg."""
 
 from __future__ import annotations
 
@@ -124,7 +69,7 @@ PRESETS: Dict[str, Dict[str, Optional[int]]] = {
     "formal": {
         "epochs": 600,
         "warmup_epochs": 10,
-        "patience": 15,
+        "patience": 10,
         "max_train_samples": None,
         "max_val_samples": None,
         "max_test_samples": None,

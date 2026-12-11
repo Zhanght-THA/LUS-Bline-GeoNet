@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Create derived tracks after removing GT components smaller than 5 px.
-
-The source dataset is never modified. Images are linked/copied unchanged and
-cleaned masks are written into a new output root with the same track layout.
-"""
+"""Create derived tracks after removing GT components smaller than 5 px."""
 from __future__ import annotations
 
 import argparse

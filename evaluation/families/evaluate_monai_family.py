@@ -70,7 +70,7 @@ def build_monai_model(
     model_name: str,
     image_size: int,
 ) -> Tuple[nn.Module, Dict[str, Any]]:
-    """Build the exact architecture defined by the supplied training scripts."""
+    """Build the MONAI segmentation model."""
 
     if model_name == "monai_unet":
         from monai.networks.nets import UNet

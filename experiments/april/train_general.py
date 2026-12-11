@@ -1,22 +1,5 @@
 #!/usr/bin/env python3
-"""AutoDL two-GPU benchmark for easy APRIL-MedSeg architectures.
-
-This file is intended to be copied into a freshly extracted APRIL-MedSeg
-repository. It provides its own dataset, augmentation, training loop, fixed-threshold
-validation/test evaluation, timestamped output directories, and optional
-2-GPU task scheduling. It does not rely on the custom scripts created in prior
-local runs.
-
-Target dataset layout for each size:
-  DATA_ROOTS[512]/train/images/*.png, train/masks/*.png, val/..., test/...
-  DATA_ROOTS[224]/train/images/*.png, train/masks/*.png, val/..., test/...
-
-Default selected models are low-dependency compared with Mamba/RWKV/SAM:
-  nnunet_2d, aau_net, swinunet, nnformer_2d, sepnet, nulite, ukan,
-  xlstm_unet_bot.
-
-Edit only the USER SETTINGS section before running.
-"""
+"""AutoDL two-GPU benchmark for easy APRIL-MedSeg architectures."""
 
 from __future__ import annotations
 
@@ -128,7 +111,7 @@ RUN_PRESETS = {
     "formal": {
         "epochs": 600,
         "samples_per_epoch": None,
-        "patience": 15,
+        "patience": 10,
         "val_interval": 1,
         "max_val_samples": None,
         "max_test_samples": None,

@@ -1,33 +1,5 @@
 #!/usr/bin/env python3
-"""AutoDL A800 benchmark for APRIL-MedSeg architectures at 224x224.
-
-This file is intended to be copied into a freshly extracted APRIL-MedSeg
-repository. It provides its own dataset, augmentation, training loop, fixed-threshold
-validation/test evaluation, timestamped output directories, and optional
-2-GPU task scheduling. It does not rely on the custom scripts created in prior
-local runs.
-
-Target dataset layout for each size:
-  DATA_ROOTS[512]/train/images/*.png, train/masks/*.png, val/..., test/...
-  DATA_ROOTS[224]/train/images/*.png, train/masks/*.png, val/..., test/...
-
-This extended version also integrates the following APRIL architectures into
-the same Size_224 benchmark loop:
-  mednext        : MedNeXt, MICCAI 2023, APRIL 2D adaptation
-  pvtb2_emcad    : PVTv2-B2 + EMCAD; runtime-registered for APRIL snapshots
-                     where the implementation exists but the registry omits it
-  rolling_unet   : Rolling-Unet
-  rwkv_unet      : RWKV-UNet, variant B
-  u_rwkv         : U-RWKV
-
-RWKV models use APRIL's WKV CUDA extension and therefore require CUDA toolkit
-(NVCC) + Ninja in addition to the ordinary APRIL environment. For Size_224,
-the WKV kernels use resolution-specific compile ceilings: Tmax=1024 for
-RWKV-UNet and Tmax=16384 for U-RWKV; the much larger Size_512 ceilings must
-not be reused here.
-
-Edit only the USER SETTINGS section before running.
-"""
+"""AutoDL A800 benchmark for APRIL-MedSeg architectures at 224x224."""
 
 from __future__ import annotations
 
@@ -140,7 +112,7 @@ RUN_PRESETS = {
     "formal": {
         "epochs": 600,
         "samples_per_epoch": None,
-        "patience": 15,
+        "patience": 10,
         "val_interval": 1,
         "max_val_samples": None,
         "max_test_samples": None,

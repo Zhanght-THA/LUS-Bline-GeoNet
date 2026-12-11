@@ -1,35 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""
-Evaluate MONAI UNet, Attention U-Net, and VNet checkpoints on Size_512.
-
-This script evaluates binary lung-ultrasound segmentation checkpoints.
-It:
-  * strictly reloads the original MONAI model weights;
-  * infers the supported one-channel or legacy RGB model variant;
-  * restores checkpoint normalization metadata when available;
-  * excludes test masks with fewer than 30 foreground pixels by default;
-  * uses a fixed probability threshold (default: 0.5);
-  * reports per-image and pooled pixel-level segmentation metrics.
-
-Expected dataset layout:
-
-    Size_512/
-        test/
-            images/p001_001_0001.png
-            masks/p001_001_0001_mask.png
-
-Prepared masks are binary: 0=background, 1=task foreground.
-
-Typical use:
-
-    python size512_monai_checkpoint_evaluator.py \
-      --data-root ./data/Size_512 \
-      --checkpoint-dir /path/to/the/three/best/checkpoints
-
-Explicit checkpoint paths can be supplied with --unet, --attention-unet,
-and --vnet. Explicit paths take precedence over discovery in --checkpoint-dir.
-"""
+"""Evaluate MONAI UNet, Attention U-Net, and VNet checkpoints on Size_512."""
 
 from __future__ import annotations
 
@@ -98,7 +69,7 @@ class PreprocessConfig:
 
 
 class RGBToVNet2D(nn.Module):
-    """Legacy three-channel VNet wrapper used by the earlier benchmark."""
+    """Adapt three-channel inputs for the 2D VNet."""
 
     def __init__(self) -> None:
         super().__init__()

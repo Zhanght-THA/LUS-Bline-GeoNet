@@ -1,25 +1,5 @@
 #!/usr/bin/env python3
-"""SAMUS ViT-B benchmark for binary lung-ultrasound segmentation.
-
-The script is intended to sit in the APRIL project root. It uses the official
-SAMUS source tree with the official SAM ViT-B initialization, while retaining
-the Size_512 benchmark protocol used for SAM2 and MedSAM:
-
-* binary prepared masks use foreground value 1;
-* samples below the configured foreground-pixel minimum are excluded;
-* every retained training image is visited exactly once per epoch;
-* every image receives the same full-image box [0, 0, 256, 256];
-* no prompt is derived from the ground-truth mask;
-* best checkpoint selection uses mean per-image whole-image validation Dice;
-* validation and test predictions use a fixed probability threshold of 0.5.
-
-SAMUS natively uses a 256x256 encoder input. Its official data pipeline converts
-ultrasound images to tensors in [0, 1] without ImageNet/SAM normalization; the
-same preprocessing is used here. The default ``native`` scope reproduces the
-official SAMUS freezing policy: only the ultrasound adapters/CNN branch,
-post-position layers, selected relative-position parameters, and up-neck layers
-are trainable. Prompt and mask decoders remain frozen.
-"""
+"""SAMUS ViT-B benchmark for binary lung-ultrasound segmentation."""
 
 from __future__ import annotations
 
@@ -106,7 +86,7 @@ def parse_args() -> argparse.Namespace:
     )
 
     parser.add_argument("--epochs", type=int, default=600)
-    parser.add_argument("--patience", type=int, default=15)
+    parser.add_argument("--patience", type=int, default=10)
     parser.add_argument("--warmup-epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--grad-accum", type=int, default=1)

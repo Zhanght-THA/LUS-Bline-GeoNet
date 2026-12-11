@@ -1,45 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate Size_512/224 SAM2, MedSAM, or SAMUS benchmark checkpoints.
-
-This evaluator deliberately imports the corresponding training script and
-reuses its dataset, preprocessing, model builder, prompt protocol, checkpoint
-loader, AMP policy, and fixed threshold.  It only replaces the evaluation
-accumulator so that the prediction path is unchanged while additional metrics
-are reported.
-
-The selected training script is run in its existing ``--eval-only`` mode.
-Arguments after ``--`` are forwarded to that script.  Do not include
-``--eval-only`` yourself; this wrapper adds it.
-python tools/evaluate.py --model samus --size 512 -- \
-  --model samus \
-  --benchmark-script experiments/foundation/train_samus_512.py \
-  --output-dir ./output/eval_samus \
-  --gpu 0 \
-  -- \
-  --data-root ../Myidea/Consolidation_Multiscale_Patches/Size_512 \
-  --checkpoint pretrained/samus/sam_vit_b_01ec64.pth \
-  --samus-source-dir ~/third_party/SAMUS \
-  --resume ./benchmark_samus_consolidation_size512_20260722_230836/best_model.pth \
-  --min-mask-pixels 0 \
-  --threshold 0.5 \
-  --batch-size 1 \
-  --num-workers 4
-Example:
-
-    python tools/evaluate.py --model sam2 --size 512 -- \
-      --model sam2 \
-      --benchmark-script experiments/foundation/train_sam2_512.py \
-      --output-dir output/eval_sam2 \
-      -- \
-      --data-root ../Myidea/Consolidation_Multiscale_Patches/Size_512 \
-      --checkpoint pretrained/sam2/sam2.1_hiera_base_plus.pt \
-      --model-cfg configs/sam2.1/sam2.1_hiera_b+.yaml \
-      --resume output/sam2_run/best_model.pth \
-      --min-mask-pixels 0 \
-      --threshold 0.5 \
-      --batch-size 1 \
-      --num-workers 4
-"""
+"""Evaluate Size_512/224 SAM2, MedSAM, or SAMUS benchmark checkpoints."""
 
 from __future__ import annotations
 

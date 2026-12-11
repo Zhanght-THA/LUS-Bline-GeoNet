@@ -25,7 +25,7 @@
   "weight_decay": 0.0001,
   "warmup": 10,
   "max_epochs": 600,
-  "patience": 15,
+  "patience": 10,
   "precision": "BF16 forward; FP32 geometry/loss",
   "threshold": ">0.5",
   "selection": "maximum validation image-mean Dice",

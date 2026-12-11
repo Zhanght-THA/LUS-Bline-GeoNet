@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Final native Size-512 SegFormer-B2 benchmark training script.
 
-Protocol identity: epochs=600, patience=15, warmup=10, random seed,
+Protocol identity: epochs=600, patience=10, warmup=10, random seed,
 effective batch=4, learning rate=1e-4, fixed inference threshold=0.5,
 and checkpoint selection by native-512 validation mean per-image Dice.
 """
@@ -39,7 +39,7 @@ MAX_SAMPLES_PER_SPLIT = None
 LEARNING_RATE = 1e-4
 WEIGHT_DECAY = 1e-4
 WARMUP_EPOCHS = 10
-PATIENCE = 15
+PATIENCE = 10
 MIN_DELTA = 1e-4
 SEED = secrets.randbits(31)
 PREDICTION_THRESHOLD = 0.50

@@ -1,23 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Zero-shot transfer evaluation for a previously adapted USFM checkpoint.
-
-The expected checkpoint is the old joint B-line/consolidation model produced by
-``ablation.py`` (normally ``usfm_weights/best_usfm_decoder.pth``).  No parameter
-is updated.  USFM always receives 224x224 RGB input; predictions are resized to
-the native benchmark mask size before metrics are computed.
-
-Old output convention from ablation.py:
-    0 = background, 1 = B-line, 2 = consolidation
-
-Expected current benchmark layout:
-    <root>/test/images/*
-    <root>/test/masks/*
-
-Prepared benchmark masks are binary: 0=background, 1=consolidation.  Masks
-encoded as 0/255 are also accepted.  Raw three-class masks are deliberately not
-accepted by default.
-"""
+"""Evaluate USFM B-line predictions against binary masks at their native resolution."""
 
 from __future__ import annotations
 
@@ -48,8 +31,8 @@ try:
     from mmseg.models import build_segmentor
 except ImportError as exc:
     raise SystemExit(
-        "USFM dependencies are unavailable. Run with the same environment that "
-        "successfully ran ablation.py (usdsgen + mmsegmentation)."
+        "Install the USFM dependencies "
+        "usdsgen and mmsegmentation."
     ) from exc
 
 
@@ -58,7 +41,7 @@ DEFAULT_DATA_ROOTS = {
     512: Path("./data/Size_512"),
     224: Path("./data/Size_224_filtered"),
 }
-DEFAULT_CHECKPOINT = Path("./pretrained/usfm/best_usfm_decoder.pth")
+DEFAULT_CHECKPOINT = Path("./weights/Foundation/usfm.pth")
 DEFAULT_OUTPUT_ROOT = Path("./outputs/evaluation/usfm_zeroshot")
 
 IMAGENET_MEAN = np.asarray([0.485, 0.456, 0.406], dtype=np.float32)
@@ -78,23 +61,20 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument(
         "--foreground-channel", "--consolidation-channel",
-        dest="foreground_channel", type=int, default=2,
-        help=(
-            "Foreground output channel in the legacy joint checkpoint. Use 1 "
-            "for B-line or 2 for consolidation; the legacy option name remains accepted."
-        ),
+        dest="foreground_channel", type=int, default=1,
+        help="Foreground output channel for B-line segmentation.",
     )
     parser.add_argument(
         "--decode-mode",
         choices=("argmax", "threshold"),
-        default="argmax",
-        help="Use argmax for the protocol-faithful old three-class decision rule.",
+        default="threshold",
+        help="Convert model output to a mask by thresholding or taking the argmax.",
     )
     parser.add_argument(
         "--threshold",
         type=float,
         default=0.5,
-        help="Used only with --decode-mode threshold; never tune it on test data.",
+        help="Foreground probability threshold.",
     )
     parser.add_argument("--amp", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--amp-dtype", choices=("bfloat16", "float16"), default="bfloat16")
@@ -103,13 +83,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--allow-nonbinary-mask-values",
         action="store_true",
-        help="Explicit override only; by default masks must contain 0/1 or 0/255.",
+        help="Map nonzero mask values to foreground.",
     )
     return parser.parse_args()
 
 
 class USFMModel(nn.Module):
-    """Exact USFM + UPerHead structure used by the supplied ablation script."""
+    """USFM encoder with a UPerHead segmentation decoder."""
 
     def __init__(self, num_classes: int) -> None:
         super().__init__()
@@ -203,7 +183,7 @@ def infer_output_classes(state: Mapping[str, torch.Tensor]) -> Tuple[int, str]:
         raise RuntimeError(
             "This checkpoint has no trained UPerHead output layer. It appears to "
             "be an encoder-only USFM_latest.pth, which cannot be evaluated as a "
-            "segmentation model. Use best_usfm_decoder.pth instead."
+            "segmentation model. Supply a segmentation checkpoint."
         )
     classes = {count for _, count in candidates}
     if len(classes) != 1:
@@ -587,7 +567,7 @@ def make_record(
     threshold: float, summary: Mapping[str, Any]
 ) -> Dict[str, Any]:
     return {
-        "model": "USFM_UPerHead_legacy_transfer",
+        "model": "USFM_UPerHead",
         "size": size,
         "split": split,
         "checkpoint": str(checkpoint),
@@ -647,12 +627,6 @@ def main() -> None:
             f"--foreground-channel={args.foreground_channel} is invalid for "
             f"checkpoint output classes={num_classes}"
         )
-    if num_classes != 3:
-        print(
-            "WARNING: supplied ablation.py defines [background, B-line, consolidation] "
-            "with 3 classes; the supplied checkpoint reports a different class count."
-        )
-
     model = USFMModel(num_classes=num_classes)
     checkpoint_transform, _, loaded_output_key = load_checkpoint_strict(
         model, raw_state, checkpoint_path
@@ -676,7 +650,7 @@ def main() -> None:
     print(f"checkpoint_state_container={state_container}, key_transform={checkpoint_transform}")
     print(f"num_classes={num_classes}, output_key={loaded_output_key or inferred_output_key}")
     print(f"decode_mode={args.decode_mode}, foreground_channel={args.foreground_channel}")
-    print(f"parameters={parameter_count:,}; trainable=0 (strict zero-shot evaluation)")
+    print(f"parameters={parameter_count:,}")
     print("normalization=Albumentations/ImageNet; USFM input=224x224")
     print("=" * 88)
 
@@ -712,7 +686,7 @@ def main() -> None:
         rows = evaluate(
             model, loader, device, amp_enabled, amp_dtype, args.decode_mode,
             args.foreground_channel, args.threshold,
-            f"USFM zero-shot Size_{size} {args.split}",
+            f"USFM Size_{size} {args.split}",
             lesion_run,
         )
         if lesion_run is not None:
@@ -724,7 +698,7 @@ def main() -> None:
 
         settings = {
             "model": "USFM HVITBackbone4Seg + UPerHead",
-            "evaluation": "strict zero-shot transfer; no trainable parameters",
+            "evaluation": "B-line segmentation",
             "size": size,
             "split": args.split,
             "data_root": str(data_roots[size]),
@@ -733,7 +707,7 @@ def main() -> None:
             "checkpoint_key_transform": checkpoint_transform,
             "checkpoint_output_key": loaded_output_key,
             "num_classes": num_classes,
-            "class_mapping": {"0": "background", "1": "B-line", "2": "consolidation"},
+            "class_mapping": {"0": "background", str(args.foreground_channel): "B-line"},
             "foreground_channel": args.foreground_channel,
             "decode_mode": args.decode_mode,
             "threshold": args.threshold if args.decode_mode == "threshold" else None,
@@ -767,13 +741,13 @@ def main() -> None:
         visual_n = min(args.visual_cases, len(ranked))
         save_ranked_visuals(
             run_dir / f"{args.split}_bottom{visual_n}_dice.png",
-            f"USFM zero-shot Size_{size}: Bottom-{visual_n}",
+            f"USFM Size_{size}: Bottom-{visual_n}",
             ranked[:visual_n], model, dataset, index_by_name, device, amp_enabled,
             amp_dtype, args.decode_mode, args.foreground_channel, args.threshold,
         )
         save_ranked_visuals(
             run_dir / f"{args.split}_top{visual_n}_dice.png",
-            f"USFM zero-shot Size_{size}: Top-{visual_n}",
+            f"USFM Size_{size}: Top-{visual_n}",
             list(reversed(ranked[-visual_n:])), model, dataset, index_by_name, device,
             amp_enabled, amp_dtype, args.decode_mode, args.foreground_channel,
             args.threshold,

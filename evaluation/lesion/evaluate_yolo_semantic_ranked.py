@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Recompute lesion artifacts for a trained YOLO semantic checkpoint.
-
-This is deliberately independent of the historical YOLO training/evaluation
-scripts.  It preserves raw semantic logits before Ultralytics reduces them to
-``Results.semantic_mask`` and writes only the auditable ``lesion`` artifacts.
-"""
+"""Recompute lesion artifacts for a trained YOLO semantic checkpoint."""
 from __future__ import annotations
 
 import argparse

@@ -1,23 +1,5 @@
 #!/usr/bin/env python3
-"""SAM2.1 benchmark for binary lung-ultrasound segmentation.
-
-Protocol implemented here
--------------------------
-* The prepared Size_512 masks are binary; foreground values default to ``1``.
-* Empty and non-empty binary masks are accepted by default.
-* Every retained training image is visited once per epoch; there is no
-  positive/negative balancing and no ``samples_per_epoch`` resampling.
-* The model receives a fixed full-image box. The box is identical for every
-  sample and contains no information derived from the ground-truth mask.
-* SAM2 keeps its native 1024x1024 model input. Dice is measured after resizing
-  predictions back to the original whole-image mask size (normally 512x512).
-* The best checkpoint is selected by mean per-image validation Dice at a fixed
-  probability threshold (default 0.5).
-
-This file is intended to sit in the APRIL project root beside the existing
-benchmark scripts. It imports the official SAM2 package installed in the
-``sam_bench`` Conda environment; it does not modify APRIL internals.
-"""
+"""SAM2.1 benchmark for binary lung-ultrasound segmentation."""
 
 from __future__ import annotations
 
@@ -99,7 +81,7 @@ def parse_args() -> argparse.Namespace:
     )
 
     parser.add_argument("--epochs", type=int, default=600)
-    parser.add_argument("--patience", type=int, default=15)
+    parser.add_argument("--patience", type=int, default=10)
     parser.add_argument("--warmup-epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--grad-accum", type=int, default=4)

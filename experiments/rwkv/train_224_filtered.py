@@ -1,36 +1,5 @@
 #!/usr/bin/env python3
-"""
-Local Size_224 RWKV benchmark adapted from the retained Size_512 RWKV backend.
-
-Models:
-  - rwkv_unet : RWKV-UNet variant B
-  - u_rwkv    : U-RWKV
-
-This script deliberately reuses the reviewed Size_512 RWKV implementation for:
-  - APRIL model construction
-  - U-RWKV public-reference SpatialMix alignment patch
-  - WKV CUDA loading
-  - CE + Dice loss
-  - optimizer/scheduler AMP helpers
-  - stable gradient-norm recovery
-  - same-accumulation-group FP32 replay
-
-What changes for Size_224:
-  1) IMAGE_SIZE = 224.
-  2) Data root points to a native Size_224 binary dataset.
-  3) No foreground-area or border-touching filter is imposed by this backend.
-  4) No 512 reconstruction. Every retained 224x224 patch is one evaluation
-     sample.
-  5) Best checkpoint = highest mean Dice across validation 224 patches at
-     threshold 0.5.
-  6) Test metrics are computed directly across test 224 patches.
-
-IMPORTANT:
-  Run RWKV-UNet and U-RWKV in SEPARATE Python processes. Their native WKV
-  libraries register the same PyTorch namespace. The companion shell launcher
-  does this automatically.
-
-"""
+"""Train RWKV segmentation models on 224-pixel images."""
 
 from __future__ import annotations
 
@@ -91,7 +60,7 @@ PRESETS: Dict[str, Dict[str, Optional[int]]] = {
     "formal": {
         "epochs": 600,
         "warmup_epochs": 10,
-        "patience": 15,
+        "patience": 10,
         "max_train_samples": None,
         "max_val_samples": None,
         "max_test_samples": None,

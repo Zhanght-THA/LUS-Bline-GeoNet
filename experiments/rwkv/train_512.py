@@ -79,7 +79,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "formal": {
         "epochs": 600,
         "warmup_epochs": 10,
-        "patience": 15,
+        "patience": 10,
         "max_train_samples": None,
         "max_val_samples": None,
         "max_test_samples": None,

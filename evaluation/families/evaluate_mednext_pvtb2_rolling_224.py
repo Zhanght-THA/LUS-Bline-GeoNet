@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""Evaluate the three Size_224 models from the supplied APRIL training script.
-
-Only these models are supported:
-  * ../Pth/CNN/224/mednext
-  * ../Pth/Transformer/224/pvtb2_emcad
-  * ../Pth/other/224/rolling_unet
-
-The model definitions and inference preprocessing follow the supplied Size_224
-training script: native 224x224 inputs, three-channel replicated grayscale,
-fixed [0, 1] input scaling, two output classes, and BF16 autocast by default.
-
-Run this script from the APRIL-MedSeg repository in the original environment,
-and keep unified_native_segmentation_eval.py beside this file.
-"""
+"""Evaluate MedNeXt, PVTv2-B2-EMCAD and Rolling-UNet on 224-pixel images."""
 
 from __future__ import annotations
 

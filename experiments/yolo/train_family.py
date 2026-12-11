@@ -1,29 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Train and evaluate the YOLO family for binary LUS segmentation.
-
-Supported checkpoints
----------------------
-Instance segmentation (polygon labels; predicted instances are merged):
-    yolo11s-seg.pt, yolo11m-seg.pt, yolo11l-seg.pt
-
-Semantic segmentation (PNG class masks):
-    yolo26m-sem.pt, yolo26l-sem.pt
-
-The script intentionally keeps these two output mechanisms separate.  For
-both, every epoch is ranked by the foreground per-image Mean Dice on the
-native-resolution validation split.  This Mean Dice is also the Ultralytics
-``fitness`` value, so ``best.pt`` and patience=15 early stopping use the same
-benchmark metric rather than mask mAP/mIoU.
-
-After training finishes (early stopping or epoch 600), the selected checkpoint
-is evaluated once on train -> val -> test.  It writes *_cases.csv,
-*_summary.json, top/bottom figures, summary.csv and evaluation_settings.json.
-
-This is a single-GPU script.  Put it next to the local pretrained checkpoint or
-pass --weights.  It never downloads a missing weight unless --allow-download
-is explicitly supplied.
-"""
+"""Train and evaluate the YOLO family for binary LUS segmentation."""
 
 from __future__ import annotations
 
@@ -110,7 +87,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--labels", type=int, nargs="+", default=[1],
                         help="Pixel values treated as binary task foreground")
     parser.add_argument("--epochs", type=int, default=600)
-    parser.add_argument("--patience", type=int, default=15)
+    parser.add_argument("--patience", type=int, default=10)
     parser.add_argument("--warmup-epochs", type=float, default=10.0)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--weight-decay", type=float, default=1e-4)

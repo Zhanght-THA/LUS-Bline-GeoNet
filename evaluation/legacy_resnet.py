@@ -1,18 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Zero-shot transfer evaluation for legacy ResNet34 FPN/DeepLabV3+ weights.
-
-The old checkpoints were trained for joint B-line/consolidation segmentation.
-This script does NOT fine-tune them. It loads each checkpoint strictly, extracts
-the requested foreground channel, and evaluates it on a binary benchmark at
-native 512 and 224 resolution.
-
-Expected dataset layout:
-    <data-root>/<split>/images/*
-    <data-root>/<split>/masks/*
-
-Prepared benchmark masks use 0=background and 1=task foreground.
-"""
+"""Evaluate ResNet34-FPN and DeepLabV3+ on binary segmentation masks."""
 
 from __future__ import annotations
 

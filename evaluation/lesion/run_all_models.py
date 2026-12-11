@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Plan and run test-only lesion evaluation for all 36 models and two tracks.
-
-This is a process-level orchestrator: every task uses its original evaluator
-and Python environment.  ``plan`` never executes a model.  ``run`` consumes the
-reviewed immutable command list and supports restart by completed summary file.
-"""
+"""Plan and run test-only lesion evaluation for all 36 models and two tracks."""
 from __future__ import annotations
 
 import argparse

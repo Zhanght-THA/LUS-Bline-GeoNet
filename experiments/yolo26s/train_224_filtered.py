@@ -1,13 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""FINAL_PROTOCOL — corrected Size-224 benchmark training script.
-
-Protocol identity: epochs=600, patience=15, warmup=10, random seed,
-batch=16, learning rate=1e-4, fixed semantic threshold=0.5, and every epoch
-ranked by native-224 validation Mean Dice for checkpointing and early stopping.
-
-This script has no positive oversampling, patch aliases, or 512 reconstruction.
-"""
+"""Train YOLO26s for binary segmentation on 224-pixel images."""
 from __future__ import annotations
 
 import secrets
@@ -34,7 +27,7 @@ BATCH_SIZE = 16
 PRED_BATCH_SIZE = 16
 NUM_WORKERS = 4
 MAX_SAMPLES_PER_SPLIT = None
-PATIENCE = 15
+PATIENCE = 10
 LEARNING_RATE = 1e-4
 WEIGHT_DECAY = 1e-4
 WARMUP_EPOCHS = 10

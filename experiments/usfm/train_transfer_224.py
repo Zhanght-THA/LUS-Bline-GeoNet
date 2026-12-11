@@ -1,22 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Fine-tune the legacy USFM joint model for binary foreground segmentation.
-
-This script deliberately reuses the model/checkpoint/evaluation implementation
-from ``evaluate_zeroshot.py``. Keep both files in this directory and run them
-with the original USFM environment.
-
-Transfer protocol
------------------
-* Source checkpoint: old 3-class joint model (0 background, 1 B-line,
-  2 consolidation), normally usfm_weights/best_usfm_decoder.pth.
-* Target model: 2 classes (0 background, 1 selected foreground).
-* The target head is initialized from source rows [0, 2], so the pretrained
-  the selected foreground head is retained and the other output is removed.
-* Default training mode is decoder-only; the whole HVIT encoder stays frozen.
-* Model selection uses validation macro Dice at the fixed binary threshold 0.5.
-* The test split is evaluated once, after reloading best.pth.
-"""
+"""Fine-tune a USFM segmentation checkpoint on 224-pixel images with binary B-line masks."""
 
 from __future__ import annotations
 
@@ -61,7 +45,7 @@ def import_evaluation_module():
 
 ev = import_evaluation_module()
 
-DEFAULT_CHECKPOINT = Path("./pretrained/usfm/best_usfm_decoder.pth")
+DEFAULT_CHECKPOINT = Path("./weights/Foundation/usfm.pth")
 DEFAULT_DATA_ROOT = Path(
     "./data/Size_224_filtered"
 )
@@ -74,7 +58,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--data-root", type=Path, default=DEFAULT_DATA_ROOT)
     parser.add_argument("--output-root", type=Path, default=DEFAULT_OUTPUT_ROOT)
     parser.add_argument("--epochs", type=int, default=600)
-    parser.add_argument("--patience", type=int, default=15)
+    parser.add_argument("--patience", type=int, default=10)
     parser.add_argument("--warmup-epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--grad-accum", type=int, default=1)
@@ -87,14 +71,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dice-weight", type=float, default=0.6)
     parser.add_argument("--foreground-weight", type=float, default=5.0)
     parser.add_argument(
-        "--source-foreground-channel", type=int, choices=(1, 2), default=2,
-        help="Legacy three-class source row: 1 for B-line or 2 for consolidation.",
+        "--source-foreground-channel", type=int, default=1,
+        help="Foreground output channel in the source checkpoint.",
     )
     parser.add_argument(
         "--train-mode",
         choices=("decoder", "last2", "last4", "all"),
         default="decoder",
-        help="Default decoder keeps the whole encoder frozen. Other modes are ablations.",
+        help="Select the parameters to fine-tune.",
     )
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--workers", type=int, default=4)
@@ -192,13 +176,9 @@ def transfer_joint_checkpoint_to_binary(
     raw_state, state_container = ev.extract_state_dict(checkpoint)
     normalized = ev.strip_uniform_prefixes(raw_state)
     source_classes, source_output_key = ev.infer_output_classes(normalized)
-    if source_classes != 3:
-        raise RuntimeError(
-            f"Expected the old 3-class [background,B-line,consolidation] checkpoint, "
-            f"but found {source_classes} output classes in {source_output_key}."
-        )
-
-    source_model = ev.USFMModel(num_classes=3)
+    if not 0 < source_foreground_channel < source_classes:
+        raise ValueError(f"Invalid foreground channel {source_foreground_channel} for {source_classes} outputs")
+    source_model = ev.USFMModel(num_classes=source_classes)
     key_transform, _, loaded_output_key = ev.load_checkpoint_strict(
         source_model, raw_state, checkpoint_path
     )
@@ -217,13 +197,13 @@ def transfer_joint_checkpoint_to_binary(
             copied += 1
             continue
         if key.endswith("decode_head.conv_seg.weight"):
-            if source_value.ndim != 4 or source_value.shape[0] != 3 or target_value.shape[0] != 2:
+            if source_value.ndim != 4 or source_value.shape[0] != source_classes or target_value.shape[0] != 2:
                 raise RuntimeError(f"Unexpected output weight shapes: {source_value.shape} -> {target_value.shape}")
             target_state[key] = source_value[[0, source_foreground_channel]].detach().clone()
             adapted.append(key + f": rows [0,{source_foreground_channel}] -> [0,1]")
             continue
         if key.endswith("decode_head.conv_seg.bias"):
-            if source_value.ndim != 1 or source_value.shape[0] != 3 or target_value.shape[0] != 2:
+            if source_value.ndim != 1 or source_value.shape[0] != source_classes or target_value.shape[0] != 2:
                 raise RuntimeError(f"Unexpected output bias shapes: {source_value.shape} -> {target_value.shape}")
             target_state[key] = source_value[[0, source_foreground_channel]].detach().clone()
             adapted.append(key + f": rows [0,{source_foreground_channel}] -> [0,1]")
@@ -239,12 +219,12 @@ def transfer_joint_checkpoint_to_binary(
         "checkpoint_state_container": state_container,
         "checkpoint_key_transform": key_transform,
         "source_output_key": loaded_output_key or source_output_key,
-        "source_classes": 3,
+        "source_classes": source_classes,
         "target_classes": 2,
         "source_foreground_channel": source_foreground_channel,
         "copied_tensor_count": copied,
         "adapted_tensors": adapted,
-        "source_class_mapping": {"0": "background", "1": "B-line", "2": "consolidation"},
+        "source_class_mapping": {"0": "background", str(source_foreground_channel): "foreground"},
         "target_class_mapping": {"0": "background", "1": "foreground"},
     }
     return target_model, metadata
@@ -668,7 +648,7 @@ def main() -> None:
         "trainable": trainable_metadata,
         "input_size": [224, 224],
         "normalization": "ImageNet; identical to zero-shot evaluation",
-        "source_classes": "0 background, 1 B-line, 2 consolidation",
+        "source_classes": transfer_metadata["source_classes"],
         "target_classes": "0 background, 1 selected foreground",
         "head_initialization": (
             f"source output rows [0,{args.source_foreground_channel}] copied to target rows [0,1]"

@@ -1,10 +1,4 @@
-"""V6 geometry adapters for three randomly initialized native backbones.
-
-The geometric query head, renderer and residual refinement are inherited from
-the unchanged geometry.GeometryBase. Native two-class logits are preserved;
-only their exactly equivalent foreground-minus-background logit is exposed.
-Constructors initialize model parameters randomly.
-"""
+"""Geometry-guided segmentation adapters for the supported backbones."""
 from __future__ import annotations
 
 from contextlib import contextmanager

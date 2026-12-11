@@ -1,20 +1,5 @@
 #!/usr/bin/env python3
-"""Single-GPU Size_512 Mamba/SSM binary benchmark for APRIL-MedSeg.
-
-This script deliberately uses APRIL-MedSeg's model registry/build_model while
-providing a dedicated dataset, training loop, fixed-threshold evaluation, and binary
-metrics for the user's existing explicit train/val/test directory structure.
-It does not modify the original train.py/test.py.
-
-Workflow:
-  1. Edit the USER SETTINGS section below.
-  2. Supply a paired binary dataset through the configured data root.
-  3. Run training on the selected architectures.
-
-Outputs per architecture:
-  best_model.pth, last_model.pth, history.csv,
-  test_cases.csv, result.json, and an aggregate benchmark_summary.csv.
-"""
+"""Single-GPU Size_512 Mamba/SSM binary benchmark for APRIL-MedSeg."""
 
 from __future__ import annotations
 
@@ -110,7 +95,7 @@ RUN_PRESETS = {
     "formal": {
         "epochs": 600,
         "samples_per_epoch": None,
-        "patience": 15,
+        "patience": 10,
         "val_interval": 1,
         "max_val_samples": None,
         "max_test_samples": None,

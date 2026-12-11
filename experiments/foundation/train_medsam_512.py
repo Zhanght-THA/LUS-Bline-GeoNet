@@ -1,21 +1,5 @@
 #!/usr/bin/env python3
-"""MedSAM ViT-B benchmark for binary lung-ultrasound segmentation.
-
-The script is intended to sit in the APRIL project root. It uses the official
-MedSAM source tree and official ``medsam_vit_b.pth`` initialization, while
-retaining the Size_512 benchmark protocol used for SAM2:
-
-* binary prepared masks use foreground value 1;
-* samples below the configured foreground-pixel minimum are excluded;
-* every retained training image is visited exactly once per epoch;
-* every image receives the same full-image box [0, 0, 1024, 1024];
-* no prompt is derived from the ground-truth mask;
-* best checkpoint selection uses mean per-image whole-image validation Dice;
-* validation and test predictions use a fixed probability threshold of 0.5.
-
-MedSAM's official inference preprocessing resizes to 1024 and performs
-per-image min-max normalization to [0, 1]. The same preprocessing is used here.
-"""
+"""MedSAM ViT-B benchmark for binary lung-ultrasound segmentation."""
 
 from __future__ import annotations
 
@@ -101,7 +85,7 @@ def parse_args() -> argparse.Namespace:
     )
 
     parser.add_argument("--epochs", type=int, default=600)
-    parser.add_argument("--patience", type=int, default=15)
+    parser.add_argument("--patience", type=int, default=10)
     parser.add_argument("--warmup-epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--grad-accum", type=int, default=4)

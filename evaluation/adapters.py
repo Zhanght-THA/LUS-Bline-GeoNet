@@ -1,4 +1,4 @@
-"""Frozen native architecture/input adapters. No training or test-time tuning."""
+"""Load benchmark models and apply their input and output transforms."""
 import sys, importlib.util, importlib, inspect
 from pathlib import Path
 from types import SimpleNamespace

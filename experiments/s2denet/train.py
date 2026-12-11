@@ -1,31 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Train and evaluate the official S2DENet on a binary LUS benchmark.
-
-The upstream repository currently publishes the model implementation only. This
-script supplies the benchmark-specific dataset, optimization, early stopping,
-checkpointing, resume support, and train/val/test evaluation pipeline.
-
-Protocol defaults:
-  * native 512 or native 224 inputs (two independent tracks)
-  * full split traversal; no resampling or class balancing
-  * AdamW, lr=1e-4, weight_decay=1e-4
-  * 600 epochs, 10-epoch linear warm-up, cosine decay, patience=15
-  * effective batch: 4 (512) or 16 (224)
-  * checkpoint selection: validation per-case mean Dice at threshold 0.5
-  * masks in prepared datasets: 0=background, 1=task foreground
-  * final evaluation order: train -> val -> test
-
-The official model already applies sigmoid to both mask and edge outputs, so
-this script deliberately uses probability-domain BCE rather than
-BCEWithLogitsLoss. Probability-domain BCE is evaluated in an explicit FP32,
-autocast-disabled region because PyTorch rejects BCELoss under AMP.
-
-S2DENet's official DiffSA uses ``F.normalize(..., eps=1e-12)``. That epsilon
-underflows to zero in FP16 and can produce NaN for an all-zero attention
-vector, so CUDA AMP deliberately uses BF16 (whose exponent range safely
-represents 1e-12) rather than FP16.
-"""
+"""Train and evaluate the official S2DENet on a binary LUS benchmark."""
 from __future__ import annotations
 
 import secrets
@@ -119,7 +94,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--epochs", type=int, default=600)
     parser.add_argument("--warmup-epochs", type=int, default=10)
-    parser.add_argument("--patience", type=int, default=15)
+    parser.add_argument("--patience", type=int, default=10)
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
     parser.add_argument("--min-lr-ratio", type=float, default=0.01)
