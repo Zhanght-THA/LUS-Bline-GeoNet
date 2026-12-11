@@ -1,13 +1,10 @@
 # Geometry branches across segmentation backbones
 
-One training implementation is provided for each of VM-UNet, S2DENet and
-ResNet34-FPN. These RTX 4090 experiments train the backbone and the original
-16-query, six-parameter geometry branch jointly from random initialization.
-The geometry renderer and residual refinement are retained.
+VM-UNet, S2DENet and ResNet34-FPN each train jointly with a geometry branch from random initialization. The branch predicts six parameters per query, renders the 16 strips and refines the pixel predictions.
 
 ## Environment
 
-The recorded environment used Python with PyTorch 2.6.0 / CUDA 11.8, NumPy 1.26.4
+Training on the RTX 4090 uses PyTorch 2.6.0 / CUDA 11.8, NumPy 1.26.4
 and SciPy 1.15.3. Install OpenCV for input and geometry targets. VM-UNet additionally
 requires mamba-ssm 2.2.5 and its CUDA selective-scan implementation; S2DENet needs
 einops 0.8.1; ResNet34-FPN needs segmentation-models-pytorch 0.5.0 and timm 1.0.15.
@@ -29,10 +26,7 @@ python tools/train.py proposed_resnet34_fpn
 Each folder includes a `prepare.py` for geometry metadata. Training uses
 AdamW with a learning rate and weight decay of 1e-4, 10 warmup epochs, and up to
 600 epochs. All three trainers validate every epoch with a batch size of 4 and
-stop after 10 epochs without improvement in validation mean Dice. Model-specific geometry loss schedules
-and residual coefficients are preserved in the respective code/configuration.
-The `vm_unet_v2` model identifier is retained for compatibility with the
-upstream architecture registry and existing checkpoint configurations.
+stop after 10 epochs without improvement in validation mean Dice.
 
 ## Loading for inference
 

@@ -4,7 +4,7 @@ The registry in `configs/models.json` defines the 36 evaluation models, native p
 
 ## Dependencies
 
-Install common packages with `python -m pip install -r requirements-benchmark.txt`. Mamba, RWKV and foundation models use their upstream CUDA extensions and environment requirements. Run each family in its corresponding environment rather than assuming a single package set covers every model.
+Install common packages with `python -m pip install -r requirements-benchmark.txt`. Mamba, RWKV and foundation models use their upstream CUDA extensions and environment requirements. Install the CUDA extensions in the environment used to train that family.
 
 Set `BGEONET_THIRD_PARTY` to an external dependency directory (default: `third_party/` under this repository). Use these subdirectory names:
 
@@ -24,9 +24,7 @@ SAM2 is imported from the installed `sam2` package. SegFormer-B2 is constructed 
 
 ## Model configurations
 
-[Model_Configuration.csv](../configs/Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Empty fields are unverified or inapplicable. Training draws a random seed by default.
-
-YOLO11l-seg uses a physical batch size of 2, a target effective batch size of 8 and an early stopping patience of 10 epochs.
+[Model_Configuration.csv](../configs/Model_Configuration.csv) covers the 36 baselines, B-GeoNet and three geometry variants. Training draws a random seed by default.
 
 ## Models
 
@@ -81,5 +79,3 @@ python tools/evaluate.py monai_unet
 The evaluation command uses published weights. The model registry stores native input preprocessing and inference precision.
 
 SAM adapters use full-image fixed-box prompts. YOLO11 uses native instance confidence 0.25 and NMS IoU 0.70; YOLO26 uses semantic foreground probabilities.
-
-The evaluator uses `weights_only=True` checkpoint loading. YOLO checkpoint classes are explicitly restricted to registered Torch/Ultralytics neural-network types. External architectures remain under their upstream licenses.
