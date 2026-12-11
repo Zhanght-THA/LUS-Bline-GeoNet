@@ -1,6 +1,6 @@
 # Evaluation protocol
 
-The common evaluator accepts paired 512 × 512 image and binary-mask directories.
+For each 512 × 512 lung ultrasound test image in `test/images`, the evaluator generates a B-line segmentation mask and compares it with the physician-annotated binary mask of the same filename in `test/masks` to compute pixel-level and lesion-level metrics.
 
 ## Metrics
 
