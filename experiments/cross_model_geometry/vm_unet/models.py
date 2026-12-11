@@ -103,6 +103,7 @@ class GeometryAdapter(GeometryBase):
         super().__init__(queries)
         del self.enc, self.dec, self.pixel
         self.model_name = name
+        self.alpha = 1.5 if name == "vm_unet_v2" else 1.0
         self.initialization = "random_only_no_pretrained_weights"
         self.backbone, decoder_channels = _build_native(name)
         self.deep_adapter = nn.Conv2d(512, 256, 1)
@@ -213,7 +214,7 @@ class GeometryAdapter(GeometryBase):
         residual = self.refine(torch.cat([
             features, pixel.sigmoid().to(features.dtype), shape.to(features.dtype),
         ], 1))
-        final = pixel + residual
+        final = pixel + self.alpha * residual
         return dict(logits=final, pixel=pixel, params=params, objects=obj, geometry=shape)
 
 
