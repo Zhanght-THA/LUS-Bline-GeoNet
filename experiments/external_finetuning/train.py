@@ -2,7 +2,7 @@
 import argparse
 import csv
 import json
-
+import secrets
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -34,19 +34,16 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int)
     args = parser.parse_args()
-    if args.model == "usfm":
-        from .usfm import run
-        run(args)
-        return
-
     import cv2
     import torch
     from .benchmark import Engine, adapt, evaluate, seed_all
-    seed = 20261124 if args.seed is None else args.seed
+    seed = args.seed
+    if seed is None:
+        seed = secrets.randbits(31) if args.model == "usfm" else 20261124
     seed_all(seed)
     cv2.setNumThreads(1)
     torch.set_num_threads(4)
-    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.benchmark = args.model == "usfm"
     roots = json.loads(args.roots.read_text())
     with (HERE / "split.csv").open(newline="") as stream:
         rows = list(csv.DictReader(stream))

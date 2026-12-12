@@ -49,6 +49,13 @@ class Engine:
             self.m = BGeoNet()
             state = torch.load(job['checkpoint'], map_location='cpu', weights_only=True)
             self.m.load_state_dict(state.get('model', state))
+        elif name == 'usfm':
+            from experiments.usfm.train import MEAN, STD, USFMModel
+            self.mean, self.std = MEAN, STD
+            self.amp = True
+            self.m = USFMModel(num_classes=2)
+            state = torch.load(job['checkpoint'], map_location='cpu', weights_only=True)
+            self.m.load_state_dict(state['model_state_dict'])
         elif self.geometry:
             sys.path.insert(0, job['source'])
             if name == 'fpn_geometry':
@@ -108,6 +115,13 @@ class Engine:
 
     def prepare(self, r):
         from torchvision.transforms import functional as TF, InterpolationMode
+        if self.name == 'usfm':
+            gray = cv2.imread(r['image'], cv2.IMREAD_GRAYSCALE)
+            if gray is None:
+                raise FileNotFoundError(r['image'])
+            gray = cv2.resize(gray, (512, 512)).astype(np.float32) / 255
+            resized = cv2.resize(gray, (224, 224))[None]
+            return torch.from_numpy((resized - self.mean) / self.std)
         if self.yolo:
             a = np.array(Image.open(r['image']).convert('RGB'))
             a = cv2.resize(a, (512, 512), interpolation=cv2.INTER_LINEAR)
@@ -133,6 +147,8 @@ class Engine:
         if isinstance(y, dict):
             y = y['logits'] if 'logits' in y else y['out']
         y = F.interpolate(y.float(), (512, 512), mode='bilinear', align_corners=False)
+        if self.name == 'usfm':
+            return y[:, 1:2] - y[:, :1]
         if self.kind == 'probability':
             return torch.logit(y[:, :1].clamp(1e-07, 1 - 1e-07))
         if y.shape[1] == 1:
@@ -240,7 +256,8 @@ def adapt(e, selected, seed):
                 teacher[i] = e.logits(train[i][0][None]).sigmoid().cpu()
     m.load_state_dict(initial)
     del initial
-    seed_all(seed)
+    if e.name != "usfm":
+        seed_all(seed)
     opt = torch.optim.AdamW([p for p in m.parameters() if p.requires_grad], lr=3e-06, weight_decay=0.0001)
 
     def update(ix):
@@ -271,11 +288,14 @@ def adapt(e, selected, seed):
             else:
                 z = e.logits(x)
                 p = z.sigmoid()
-                sl = F.binary_cross_entropy_with_logits(z, y) + (1 - (2 * (p * y).sum() + 1) / ((p + y).sum() + 1))
+                total = p.sum() + y.sum() if e.name == 'usfm' else (p + y).sum()
+                sl = F.binary_cross_entropy_with_logits(z, y) + (1 - (2 * (p * y).sum() + 1) / (total + 1))
                 if i in teacher:
                     t = teacher[i].cuda()
-                    entropy = -(torch.special.xlogy(t, t) + torch.special.xlogy(1 - t, 1 - t))
-                    v = F.binary_cross_entropy_with_logits(z, t, reduction='none') - entropy
+                    cross_entropy = F.binary_cross_entropy_with_logits(z, t, reduction='none')
+                    positive = torch.special.xlogy(t, t)
+                    negative = torch.special.xlogy(1 - t, 1 - t)
+                    v = cross_entropy + positive + negative if e.name == 'usfm' else cross_entropy + (positive + negative)
                     regions = [y > 0.5, y <= 0.5]
                     kd = torch.stack([v[a].mean() for a in regions if a.any()]).mean()
             loss = sl * w / sum(weights) + (5 * kd / npos if npos else kd)
