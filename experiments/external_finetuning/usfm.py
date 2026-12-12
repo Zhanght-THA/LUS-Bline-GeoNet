@@ -120,7 +120,10 @@ def main():
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int)
-    args = parser.parse_args()
+    run(parser.parse_args())
+
+
+def run(args):
     roots = json.loads(args.roots.read_text())
     with Path(__file__).with_name("split.csv").open(newline="") as stream:
         rows = list(csv.DictReader(stream))
